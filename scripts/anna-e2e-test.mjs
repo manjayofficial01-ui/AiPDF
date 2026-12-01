@@ -773,11 +773,59 @@ async function main() {
   check('Anna consent copy describes the host model, not a personal API key',
     !/API key is sent/i.test(consentText) && /No personal API key/i.test(consentText)
       && /Anna credits/i.test(consentText), safeText(consentText).slice(0, 220));
+  // The review also could not see the route or the headers. The dialog has to
+  // state them, not merely omit a false claim.
+  check('Anna consent copy names the route and denies an Authorization header',
+    /Anna's app runtime/i.test(consentText) && /no third-party AI endpoint/i.test(consentText)
+      && /no Authorization header/i.test(consentText), safeText(consentText).slice(-240));
   await click(sessionId, '.modal-foot button', 'Allow this session');
   await waitFor(sessionId, `(() => { const last = Array.from(document.querySelectorAll('.msg.ai')).at(-1); return !!last && last.textContent.includes(${JSON.stringify(SUMMARY)}) && !window.__aipdfState.ai.busy; })()`, 'deterministic summary answer');
   check('summary Q&A receives the deterministic mock answer with page citations', true);
   await waitFor(sessionId, `document.querySelectorAll('.ai-followups .ai-chip').length === 3`, 'deterministic follow-up suggestions');
   check('summary answer renders three deterministic follow-up suggestions', true);
+
+  // Round-2 review P1, second half: the settings panel must not present an empty
+  // "API key" field as if a personal credential were part of the host-model path.
+  const credentialPanel = await evaluate(sessionId, `(async () => {
+    const ai = await import('./js/ai.js');
+    // configureAI() is a modal whose only footer button is "OK" — the
+    // non-committing exit is the header close (X), which resolves undefined.
+    // Never await the promise: awaiting a dialog we have not dismissed is what
+    // hung the harness on the first attempt.
+    ai.configureAI(false);
+    await new Promise((r) => setTimeout(r, 300));
+    const modal = Array.from(document.querySelectorAll('.modal')).at(-1);
+    if (!modal) return JSON.stringify({ error: 'no AI settings modal' });
+    const rows = Array.from(modal.querySelectorAll('.form-row'));
+    const rowFor = (label) => rows.find((row) => (row.querySelector('label')?.textContent || '').trim() === label);
+    // getClientRects() is the position-independent visibility test: a
+    // display:none row has zero client rects, whether or not its ancestor is
+    // position:fixed.
+    const visible = (n) => !!n && n.getClientRects().length > 0;
+    const key = rowFor('API key');
+    const send = rowFor('Send key as');
+    const presetRow = rowFor('Preset');
+    const hints = Array.from(modal.querySelectorAll('.hint')).map((n) => n.textContent.trim());
+    const result = {
+      preset: presetRow?.querySelector('select')?.selectedOptions?.[0]?.textContent || null,
+      keyRowPresent: !!key,
+      keyRowVisible: visible(key),
+      keyInputVisible: visible(key?.querySelector('input')),
+      authRowVisible: visible(send),
+      note: hints.find((t) => /no key/i.test(t)) || '',
+    };
+    const close = modal.querySelector('[aria-label="Close dialog"]');
+    if (close) close.click();
+    return JSON.stringify(result);
+  })()`);
+  const credential = JSON.parse(credentialPanel);
+  check('host-model settings hide the key and auth controls and say why',
+    /Anna/.test(String(credential.preset)) && credential.keyRowPresent
+      && credential.keyRowVisible === false && credential.keyInputVisible === false
+      && credential.authRowVisible === false
+      && /no key/i.test(credential.note) && /Anna credits/i.test(credential.note),
+    credentialPanel);
+  await waitFor(sessionId, `!document.querySelector('.modal')`, 'AI settings modal closed');
 
   await click(sessionId, '.ai-mode-btn.agent');
   const beforeNumbers = fingerprint(await modelSummary(sessionId));

@@ -742,13 +742,19 @@ export async function consentToEgress(info = {}) {
   const credential = hosted
     ? 'No personal API key is involved: the request is made by Anna on your behalf and counts against your Anna credits.'
     : 'Your API key is sent to that endpoint as part of the request.';
+  // The reviewer could not inspect the headers or the route, so name both
+  // rather than leaving them to be trusted: the hosted call is a method call on
+  // Anna's runtime (anna.llm.complete), not an HTTP request with credentials.
+  const route = hosted
+    ? "It travels through Anna's app runtime to Anna's own model — this app contacts no third-party AI endpoint directly and sends no Authorization header."
+    : '';
   const go = await showModal({
     title: 'Send document content to the AI?',
     width: 'narrow',
     body: (b) => {
       b.appendChild(el('div', {
         style: { lineHeight: '1.55', userSelect: 'text' },
-        text: `${info.purpose || 'This request'} needs to send ${what} from ${doc ? doc.name : 'the open document'} to ${host}${hosted ? '' : ` (model: ${settings.ai.model || 'not chosen'})`}. Everything else — files, edits, saved history — stays on this machine. ${credential}`,
+        text: `${info.purpose || 'This request'} needs to send ${what} from ${doc ? doc.name : 'the open document'} to ${host}${hosted ? '' : ` (model: ${settings.ai.model || 'not chosen'})`}. Everything else — files, edits, saved history — stays on this machine. ${credential}${route ? ' ' + route : ''}`,
       }));
     },
     buttons: [
@@ -1536,6 +1542,7 @@ export async function configureAI(firstTime = false) {
         if (index >= 0) preset.value = String(index);
         renderModelBox(found.models);
         sync();
+        syncCredentialBlock();
         localStatus.textContent = `✓ ${found.provider === 'ollama' ? 'Ollama' : 'LM Studio'} connected — ${found.models.length} model(s) available.`;
         localBtn.disabled = false;
       };
@@ -1546,8 +1553,16 @@ export async function configureAI(firstTime = false) {
       b.appendChild(formRow('Model', [model, fetchBtn]).row);
       b.appendChild(modelNote);
       b.appendChild(modelBox);
-      b.appendChild(formRow('API key', key).row);
-      renderModelBox(a.availableModels || []);
+
+      /* ── Credentials ──────────────────────────────────────────────────────
+         Only a provider that authenticates with a key needs this block. The
+         Anna host model has none — the round-2 review (P1) saw an empty "API
+         key" field with auth mode "None" sitting next to a consent prompt that
+         said a key would be sent, and could not tell whether a personal
+         credential was involved. When no credential exists the controls are
+         hidden and the reason is stated instead. */
+      const keyRow = formRow('API key', key).row;
+      const credNote = el('div', { class: 'hint', text: '', style: { userSelect: 'text' } });
 
       /* ── Authentication & headers ── */
       const authMode = el('select', {});
@@ -1564,14 +1579,22 @@ export async function configureAI(firstTime = false) {
       const authNameRow = formRow('Auth header', authName).row;
       authNameRow.style.display = authMode.value === 'custom' ? '' : 'none';
 
-      b.appendChild(el('div', { class: 'hint', text: 'Authentication' }));
-      b.appendChild(formRow('Send key as', authMode).row);
-      b.appendChild(authNameRow);
+      const authBox = el('div', {});
+      authBox.appendChild(el('div', { class: 'hint', text: 'Authentication' }));
+      authBox.appendChild(formRow('Send key as', authMode).row);
+      authBox.appendChild(authNameRow);
 
       const hdrHost = el('div', {});
       buildHeaderRows(hdrHost, a.customHeaders);
-      b.appendChild(el('div', { class: 'hint', text: 'Custom headers (sent with every request — e.g. OpenRouter HTTP-Referer / X-Title)' }));
-      b.appendChild(hdrHost);
+      const hdrBox = el('div', {});
+      hdrBox.appendChild(el('div', { class: 'hint', text: 'Custom headers (sent with every request — e.g. OpenRouter HTTP-Referer / X-Title)' }));
+      hdrBox.appendChild(hdrHost);
+
+      b.appendChild(keyRow);
+      b.appendChild(credNote);
+      b.appendChild(authBox);
+      b.appendChild(hdrBox);
+      renderModelBox(a.availableModels || []);
 
       /* ── Context ── */
       const temp = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(a.temperature ?? 0.2) });
@@ -1609,6 +1632,21 @@ export async function configureAI(firstTime = false) {
         a.contextBudget = Number(budget.value);
       };
 
+      /* Show the credential controls only when a credential is actually used. */
+      const syncCredentialBlock = () => {
+        const p = presets[Number(preset.value)];
+        const hosted = !!(p && p.provider === 'anna');
+        const keyless = hosted || authMode.value === 'none';
+        keyRow.style.display = keyless ? 'none' : '';
+        authBox.style.display = keyless ? 'none' : '';
+        hdrBox.style.display = keyless ? 'none' : '';
+        credNote.textContent = hosted
+          ? "Anna's host model needs no key: Anna makes the request on your behalf and bills it to your Anna credits. There is no personal credential to enter, and none is stored."
+          : keyless
+            ? 'This endpoint is called without authentication, so no key or auth header is sent.'
+            : '';
+      };
+
       preset.onchange = () => {
         const p = presets[Number(preset.value)];
         url.value = p.baseUrl || '';
@@ -1617,6 +1655,7 @@ export async function configureAI(firstTime = false) {
         authNameRow.style.display = authMode.value === 'custom' ? '' : 'none';
         if (p.headers) { a.customHeaders = p.headers.map((h) => ({ ...h })); buildHeaderRows(hdrHost, a.customHeaders); }
         sync();
+        syncCredentialBlock();
       };
       url.oninput = sync;
       model.oninput = () => { sync(); highlightModel(); };
@@ -1626,7 +1665,8 @@ export async function configureAI(firstTime = false) {
       maxp.oninput = sync;
       budget.oninput = sync;
       smart.onchange = sync;
-      authMode.onchange = () => { authNameRow.style.display = authMode.value === 'custom' ? '' : 'none'; sync(); };
+      authMode.onchange = () => { authNameRow.style.display = authMode.value === 'custom' ? '' : 'none'; sync(); syncCredentialBlock(); };
+      syncCredentialBlock();
 
       fetchBtn.onclick = async () => {
         sync();

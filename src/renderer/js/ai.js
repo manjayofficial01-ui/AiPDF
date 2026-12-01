@@ -724,7 +724,10 @@ export async function consentToEgress(info = {}) {
   if (egressGranted) return true;
   if (!aiReady()) return false;
   const doc = activeDoc();
-  const hosted = settings.ai.provider === 'anna';
+  // Anna-only. Outside the Anna host there is no "anna" provider to select, and
+  // the wording below must stay exactly as it is for every provider the user
+  // configures themselves — the desktop app's AI is untouched by the review fix.
+  const hosted = !!window.AIPDF_ANNA && settings.ai.provider === 'anna';
   const host = hosted
     ? "Anna's host model (no key, billed to your Anna credits)"
     : (() => {
@@ -1591,10 +1594,10 @@ export async function configureAI(firstTime = false) {
       hdrBox.appendChild(hdrHost);
 
       b.appendChild(keyRow);
+      renderModelBox(a.availableModels || []);
       b.appendChild(credNote);
       b.appendChild(authBox);
       b.appendChild(hdrBox);
-      renderModelBox(a.availableModels || []);
 
       /* ── Context ── */
       const temp = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(a.temperature ?? 0.2) });
@@ -1632,19 +1635,23 @@ export async function configureAI(firstTime = false) {
         a.contextBudget = Number(budget.value);
       };
 
-      /* Show the credential controls only when a credential is actually used. */
+      /* Show the credential controls only when a credential is actually used.
+         Scoped to the Anna host model, which has no key at all. Every provider
+         the user configures themselves keeps the original controls — including
+         local endpoints, where an empty key field is still shown because the
+         placeholder explains that it may be left empty. */
       const syncCredentialBlock = () => {
         const p = presets[Number(preset.value)];
-        const hosted = !!(p && p.provider === 'anna');
-        const keyless = hosted || authMode.value === 'none';
-        keyRow.style.display = keyless ? 'none' : '';
-        authBox.style.display = keyless ? 'none' : '';
-        hdrBox.style.display = keyless ? 'none' : '';
+        const hosted = !!window.AIPDF_ANNA && !!(p && p.provider === 'anna');
+        keyRow.style.display = hosted ? 'none' : '';
+        authBox.style.display = hosted ? 'none' : '';
+        hdrBox.style.display = hosted ? 'none' : '';
+        // Not merely empty: an empty .hint still takes a slot in the dialog
+        // body, so it is removed from layout entirely outside the Anna host.
+        credNote.style.display = hosted ? '' : 'none';
         credNote.textContent = hosted
           ? "Anna's host model needs no key: Anna makes the request on your behalf and bills it to your Anna credits. There is no personal credential to enter, and none is stored."
-          : keyless
-            ? 'This endpoint is called without authentication, so no key or auth header is sent.'
-            : '';
+          : '';
       };
 
       preset.onchange = () => {

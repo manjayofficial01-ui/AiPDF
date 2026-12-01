@@ -99,6 +99,30 @@ try {
     return true;
   })()`);
   await waitFor(`!!document.querySelector('.modal')`, 'AI settings modal');
+  // The Anna review fix hides the key/auth controls for the host model only.
+  // The desktop app must keep them exactly as they were for every provider the
+  // user configures — including local endpoints, where the key field is shown
+  // with a "leave empty for local servers" placeholder.
+  const credentialUi = JSON.parse(await evaluate(`(() => {
+    const modal = document.querySelector('.modal');
+    const rows = Array.from(modal.querySelectorAll('.form-row'));
+    const rowFor = (label) => rows.find((row) => (row.querySelector('label')?.textContent || '').trim() === label);
+    const visible = (n) => !!n && n.getClientRects().length > 0;
+    const key = rowFor('API key');
+    const send = rowFor('Send key as');
+    const note = Array.from(modal.querySelectorAll('.hint')).find((n) => /no key/i.test(n.textContent || ''));
+    return JSON.stringify({
+      anna: !!window.AIPDF_ANNA,
+      keyVisible: visible(key),
+      keyInputVisible: visible(key && key.querySelector('input')),
+      authVisible: visible(send),
+      noteVisible: visible(note),
+    });
+  })()`));
+  check('desktop keeps the API key and auth controls visible (host-model hiding is Anna-only)',
+    credentialUi.anna === false && credentialUi.keyVisible && credentialUi.keyInputVisible
+      && credentialUi.authVisible && credentialUi.noteVisible === false,
+    JSON.stringify(credentialUi));
   await evaluate(`(() => {
     const button = Array.from(document.querySelectorAll('.modal button')).find(function (item) {
       return /Detect local AI/i.test(item.textContent || '');

@@ -357,20 +357,8 @@ export async function applyAccessibilityFixes() {
 function posture() {
   const p = (settings.ai && settings.ai.provider) || 'openai';
   const url = (settings.ai && settings.ai.baseUrl) || '';
-  const hosted = p === 'anna';
   const local = /ollama|lmstudio/i.test(p) || /localhost|127\.0\.0\.1|\[::1\]/i.test(url);
-  // What, if anything, authenticates the request. The round-2 review (P1) could
-  // not tell from the Trust Center whether a personal credential was involved,
-  // so the posture now names it instead of leaving it to be inferred from the
-  // provider name.
-  const credential = hosted
-    ? 'No key — Anna calls its host model for you, billed to your Anna credits'
-    : local
-      ? 'No key — the endpoint runs on this machine'
-      : (settings.ai && settings.ai.apiKey)
-        ? `Your key, sent as ${(settings.ai && settings.ai.authMode) === 'none' ? 'no header (auth off)' : (settings.ai && settings.ai.authMode) || 'bearer'}`
-        : 'No key set — requests will be rejected';
-  return { provider: p, url, local, hosted, credential, egress: settings.aiEgress || 'ask' };
+  return { provider: p, url, local, egress: settings.aiEgress || 'ask' };
 }
 
 export async function openTrustCenter() {
@@ -382,7 +370,7 @@ export async function openTrustCenter() {
     el('div', { class: 'trust-seal', html: svgIcon('shield', 30) }),
     el('div', { class: 'asr-hero-main' }, [
       el('h3', { text: 'Local-first by architecture' }),
-      el('p', { text: 'Rendering, editing, OCR, redaction, forensics and accessibility audits all run on this machine. Document bytes never leave the app unless you explicitly send them to an AI provider — the one selected under Settings ▸ AI assistant.' }),
+      el('p', { text: 'Rendering, editing, OCR, redaction, forensics and accessibility audits all run on this machine. Document bytes never leave the app unless you explicitly send them to an AI provider you configured.' }),
     ]),
   ]));
 
@@ -391,7 +379,6 @@ export async function openTrustCenter() {
     ['Document processing', 'On this device', 'ok'],
     ['OCR engine', settings.ocr && settings.ocr.engine === 'tesseract' ? 'Tesseract — local' : 'AI vision — sends page images', settings.ocr && settings.ocr.engine === 'tesseract' ? 'ok' : 'warn'],
     ['AI provider', p.local ? `${p.provider} — local endpoint` : `${p.provider} — remote endpoint`, p.local ? 'ok' : 'warn'],
-    ['AI credential', p.credential, p.hosted || p.local ? 'ok' : (settings.ai && settings.ai.apiKey) ? 'warn' : 'warn'],
     ['AI consent gate', p.egress === 'deny' ? 'Deny — always offline' : p.egress === 'allow' ? 'Allow (remembered)' : 'Ask every time', p.egress === 'deny' ? 'ok' : 'warn'],
     ['Telemetry', 'None. AiPDF has no analytics SDK.', 'ok'],
     ['Agent command surface', 'window.aipdf — local, CDP-accessible', 'ok'],

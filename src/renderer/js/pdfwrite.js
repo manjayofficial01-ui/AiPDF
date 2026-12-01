@@ -969,6 +969,9 @@ async function applyFramedEdit(doc, e, ctx) {
         + `1 0 0 1 ${n(x)} ${n(ln.y)} Tm ${font.encodeText(ln.text)} Tj ET Q`);
     }
     if (ops.length) appendPageOps(doc, targetPage, ops.join(' '));
+    else if (String(e.text || '').trim()) {
+      exportWarnings.push({ kind: 'empty-write', id: e.id, page: pl.page, remaining: e.total || 0 });
+    }
   }
   void pageIndex;
 }
@@ -1036,23 +1039,22 @@ async function applyTextEdit(doc, page, e, ctx = {}) {
      search, a screen reader and copy-paste, so a file whose replacement lives
      only in the annotation layer again lies about its own contents.
 
-     When the owned operators were truly removed there is nothing left to hide,
-     so we fall through and draw the replacement into the page content — exactly
-     as an unboxed edit does — and buildPdf omits the paired box from the file
-     (see `contentBoxes` below), keeping the text layer the single source of
-     truth. The box stays in the model so the edit remains draggable on screen.
+     Every path below therefore falls through to the page-text writer, and
+     buildPdf omits the paired box from the file (see `contentBoxes`), keeping
+     the text layer the single source of truth. The box stays in the model so
+     the edit remains draggable on screen.
 
-     A cover fallback still cannot remove the original, so there we keep the
-     wash plus the box annotation: the box draws the replacement over the wash
-     and there is no page text to duplicate it. */
-  if (e.boxId && removalInfo.removal !== 'excise') {
-    if (!e.bg) return;
-    washRects(page, [e.coverRect, ...(e.priorBoxes || [])], e.bg);
-    return;
-  }
-
-  if (removalInfo.removal === 'cover' && e.bg) {
-    washRects(page, textEditWashes(e), e.bg);
+     This used to return early when the removal fell back to a cover AND no
+     background colour was sampled — the page then kept the ORIGINAL words and
+     received no replacement at all, while the app still reported "Saved". That
+     is the round-2 review P0 (docs/AiPDF-Editor-Review.pdf): an edit that
+     cannot be written must be visible as a warning, never as a silent no-op. */
+  if (removalInfo.removal === 'cover') {
+    // A wash only helps when the page colour is known; when it is not we draw
+    // the replacement anyway so the new text is at least present and
+    // extractable, and the export warning below tells the user the old words
+    // are still in the file.
+    if (e.bg) washRects(page, textEditWashes(e), e.bg);
   }
 
   if (!block) {
@@ -1121,7 +1123,14 @@ async function applyTextEdit(doc, page, e, ctx = {}) {
       ops.push(`q ${stroke} ${n(x0)} ${n(y - size * 0.14)} ${n(lw)} ${n(Math.max(0.4, size * 0.06))} re f Q`);
     }
   }
-  if (!ops.length) return;
+  if (!ops.length) {
+    // An edit whose replacement carries no drawable line is a dropped edit, not
+    // a no-op: record it so the save can say so instead of reporting success.
+    if (String(e.text || '').trim()) {
+      exportWarnings.push({ kind: 'empty-write', id: e.id, page: e.page, remaining: e.total || 0 });
+    }
+    return;
+  }
   appendPageOps(doc, page, pageWrapOps(doc, page, e.layer, ops.join(' '), ctx.oc));
 }
 
@@ -1511,10 +1520,15 @@ export async function buildPdf(doc, opts = {}) {
      `FreeText` is in MANAGED_SUBTYPES, so the box's old byte-ref is not
      preserved either: the annotation genuinely leaves the file. The box stays in
      the model (doc.annots) so the edit is still draggable and re-editable on
-     screen until the next save round-trip. */
+     screen until the next save round-trip.
+
+     This holds for EVERY removal outcome, not just excision: applyTextEdit now
+     always writes the replacement into the page content, so a cover-fallback
+     edit would otherwise carry its words twice — once as page text and once as
+     the annotation that no text search can see. */
   const contentBoxes = new Set();
   for (const e of doc.textEdits || []) {
-    if (e.boxId && e.removal === 'excise') contentBoxes.add(e.boxId);
+    if (e.boxId) contentBoxes.add(e.boxId);
   }
   const byPage = new Map();
   for (const a of doc.annots || []) {

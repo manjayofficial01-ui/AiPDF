@@ -724,21 +724,31 @@ export async function consentToEgress(info = {}) {
   if (egressGranted) return true;
   if (!aiReady()) return false;
   const doc = activeDoc();
-  const host = (() => {
-    try { return new URL(aiBase(settings.ai)).host; } catch { return settings.ai.baseUrl || 'the AI endpoint'; }
-  })();
+  const hosted = settings.ai.provider === 'anna';
+  const host = hosted
+    ? "Anna's host model (no key, billed to your Anna credits)"
+    : (() => {
+      try { return new URL(aiBase(settings.ai)).host; } catch { return settings.ai.baseUrl || 'the AI endpoint'; }
+    })();
   const bits = [];
   if (info.pages) bits.push(`${info.pages} page${info.pages === 1 ? '' : 's'} of text`);
   if (info.images) bits.push(`${info.images} page image${info.images === 1 ? '' : 's'}`);
   if (info.chars) bits.push(`about ${Math.max(1, Math.round(info.chars / 1000))}k characters`);
   const what = bits.length ? bits.join(', ') : 'the text you are asking about';
+  // The old wording claimed an API key was sent on every request. That is false
+  // for the Anna host model, which has no key at all — the round-2 review
+  // flagged the mismatch (docs/AiPDF-Editor-Review.pdf, P1). Say what is
+  // actually leaving the machine for the provider that is selected.
+  const credential = hosted
+    ? 'No personal API key is involved: the request is made by Anna on your behalf and counts against your Anna credits.'
+    : 'Your API key is sent to that endpoint as part of the request.';
   const go = await showModal({
     title: 'Send document content to the AI?',
     width: 'narrow',
     body: (b) => {
       b.appendChild(el('div', {
         style: { lineHeight: '1.55', userSelect: 'text' },
-        text: `${info.purpose || 'This request'} needs to send ${what} from ${doc ? doc.name : 'the open document'} to ${host} (model: ${settings.ai.model || 'not chosen'}). Everything else — files, edits, saved history — stays on this machine. Your API key is sent to that endpoint as part of the request.`,
+        text: `${info.purpose || 'This request'} needs to send ${what} from ${doc ? doc.name : 'the open document'} to ${host}${hosted ? '' : ` (model: ${settings.ai.model || 'not chosen'})`}. Everything else — files, edits, saved history — stays on this machine. ${credential}`,
       }));
     },
     buttons: [

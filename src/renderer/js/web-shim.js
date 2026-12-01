@@ -442,7 +442,10 @@
       return {
         startupPath: null,
         testMode: false,
-        version: IS_ANNA_HOST ? '2.27.0-anna' : '2.27.0-web',
+        // Stamped by scripts/build-web.mjs from package.json. The round-2 review
+        // saw candidate 2.27.1 report "2.27.0-anna" in-app, which makes a build
+        // impossible to identify from a screenshot — never hardcode it here.
+        version: IS_ANNA_HOST ? '__AIPDF_VERSION__-anna' : '__AIPDF_VERSION__-web',
         platform: 'web',
         home: '',
         settings: {},

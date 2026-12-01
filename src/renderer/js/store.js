@@ -418,6 +418,23 @@ export function pushHistory(label, doc = activeDoc()) {
   markDirty(label, doc);
 }
 
+/**
+ * Re-base the undo history on the model as it stands now.
+ *
+ * History snapshots are diffs against `doc.bytes`: "this edit still has to be
+ * written". Once a save has adopted the written file as the new baseline, every
+ * older snapshot describes a document that no longer exists — restoring one
+ * would re-apply an already-baked edit on top of its own output (a second
+ * rotation, a duplicated watermark, a replacement drawn twice). Undo therefore
+ * stops at the save, exactly as it stops at a structural reload.
+ */
+export function rebaseHistory(doc = activeDoc()) {
+  if (!doc) return;
+  doc.history = [snapshot(doc)];
+  doc.hIndex = 0;
+  emit('change', { doc, label: 'history-rebased' });
+}
+
 export function canUndo() { const d = activeDoc(); return !!d && d.hIndex > 0; }
 export function canRedo() { const d = activeDoc(); return !!d && d.hIndex < d.history.length - 1; }
 

@@ -1,7 +1,7 @@
 {
   "name": "aipdf-editor",
   "productName": "AiPDF Editor",
-  "version": "2.27.1",
+  "version": "2.28.0",
   "description": "AiPDF Editor — a modern Electron-based PDF viewer & editor with AI assistance, contract intelligence, smart redaction, multi-provider read-aloud and an agentic AI bot",
   "main": "src/main/main.js",
   "author": {
@@ -89,6 +89,7 @@
     "test:models": "node scripts/models-fetch-test.mjs",
     "test:anna-adapter": "node scripts/anna-adapter-test.mjs",
     "test:anna-e2e": "node scripts/anna-e2e-test.mjs",
+    "test:review-anna": "node scripts/review-trials-anna.mjs",
     "test:relay": "node scripts/relay-policy-test.mjs && node scripts/web-relay-test.mjs",
     "test:secure-settings": "node scripts/secure-settings-test.mjs && node scripts/web-secrets-test.mjs",
     "test:visualdiff": "node scripts/visualdiff-test.mjs",
@@ -98,6 +99,7 @@
     "test:batch": "node scripts/batch-test.mjs",
     "test:batch-file": "node scripts/batch-file-test.mjs",
     "test:trust-preview": "node scripts/trust-preview-test.mjs",
+    "test:save-truth": "node scripts/save-truth-test.mjs",
     "test:web-workspace": "node scripts/web-workspace-test.mjs",
     "test:redesign-shot": "node scripts/redesign-shot.mjs",
     "test:trust": "node scripts/safewrite-test.mjs && node scripts/redact-integrity-test.mjs",

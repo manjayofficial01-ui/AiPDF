@@ -767,6 +767,12 @@ async function main() {
   await fill(sessionId, '.ai-input textarea', 'E2E summary request: give a concise overview with page citations.');
   await click(sessionId, '.ai-input .mini-btn.primary');
   await waitFor(sessionId, `!!document.querySelector('.modal')`, 'AI egress consent');
+  // Round-2 review P1: with the Anna host model selected there is no personal
+  // API key, so the consent copy must not claim one is sent.
+  const consentText = await evaluate(sessionId, `document.querySelector('.modal').textContent || ''`);
+  check('Anna consent copy describes the host model, not a personal API key',
+    !/API key is sent/i.test(consentText) && /No personal API key/i.test(consentText)
+      && /Anna credits/i.test(consentText), safeText(consentText).slice(0, 220));
   await click(sessionId, '.modal-foot button', 'Allow this session');
   await waitFor(sessionId, `(() => { const last = Array.from(document.querySelectorAll('.msg.ai')).at(-1); return !!last && last.textContent.includes(${JSON.stringify(SUMMARY)}) && !window.__aipdfState.ai.busy; })()`, 'deterministic summary answer');
   check('summary Q&A receives the deterministic mock answer with page citations', true);

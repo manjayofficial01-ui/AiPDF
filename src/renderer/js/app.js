@@ -1,6 +1,6 @@
 import {
   state, settings, loadSettings, saveSettings, saveRecents, activeDoc, getDoc, on, emit,
-  newDocShell, pushHistory, undo, redo, canUndo, canRedo, addRecent, updateAnnot,
+  newDocShell, pushHistory, rebaseHistory, undo, redo, canUndo, canRedo, addRecent, updateAnnot,
   removeAnnots, annotById, markDirty, setClean, addAnnot, reorderAnnots,
   canUndoStructure, canRedoStructure, hasDocumentTransaction,
   DEFAULT_SETTINGS, applySettingsToState,
@@ -11,7 +11,7 @@ import { loadPdfBytes, buildPages, relayout, renderVisible, scrollToPage, render
 import { loadFileAnnotations, renderPageAnnotations, renderAllAnnotations, ANNOT_TYPES, makeAnnot, normalizeRect, loadAttachments } from './annots.js';
 import { loadStoredUserFonts, customFontFamilies, isUserFont, removeUserFont, registerCustomFont, getFontkit, listSystemFonts, addSystemFont } from './fonts.js';
 import { indexDocumentFonts, resetDocumentFonts, resolveFontFor } from './fontresolve.js';
-import { buildPdf, buildBlank, buildFromImages, buildExtract, buildMerge, readMetadata, probeEncryption, countSignatures, drainFontSubstitutions, buildNup, buildSingleStrip, buildPoster, buildBooklet, buildRepaired } from './pdfwrite.js';
+import { buildPdf, buildBlank, buildFromImages, buildExtract, buildMerge, readMetadata, probeEncryption, countSignatures, drainFontSubstitutions, drainExportWarnings, buildNup, buildSingleStrip, buildPoster, buildBooklet, buildRepaired } from './pdfwrite.js';
 import { initSidebar, renderSidebar, setSidebar, renderSidebarChrome } from './sidebar.js';
 import { initTools, selectAnnot, transformAnnot, clearFormat } from './tools.js';
 import { initTextEditing, replaceAllInDocument, commitBlockEdit, editableBlocks, editableSource, applyDirectFormat, directEditorOpen, directEditorState, openDirectEditor, openEditorForEdit, openInlineTextbox, recognizePageForEditing, mergeBlocksIntoParagraph, threadEditFrames, previewEditLayout, toggleRegionMode, clearEditRegion } from './textedit.js';
@@ -2300,6 +2300,38 @@ function planDeps() {
   return { app: { buildDocBytes, extractTextFromBytes, saveDoc, saveDocAs, countInkPixels } };
 }
 
+/**
+ * Adopt the bytes a save just wrote as the document's new baseline.
+ *
+ * Every model field that `buildPdf` BAKES into the file has to go at the same
+ * time `doc.bytes` is replaced, or the next build applies it a second time on
+ * top of output that already contains it. That is not theoretical: rotating a
+ * page and saving twice used to write 180° (the second build added the delta to
+ * a page that already carried it), a watermark was stamped twice, and a text
+ * edit was re-excised and re-drawn on top of its own replacement.
+ *
+ * `reloadDocFromBytes` already performs exactly this reset for structural
+ * operations; a plain save has no reason to keep a stale model either.
+ */
+function commitSavedBytes(doc, bytes) {
+  doc.bytes = bytes;
+  doc.redactionProof = null;
+  // Paired /FreeText boxes leave the file with their edit (see buildPdf's
+  // `contentBoxes`), so they must leave the model too — otherwise the page
+  // still shows a draggable box whose text lives nowhere.
+  const dropped = new Set();
+  for (const e of doc.textEdits || []) if (e.boxId) dropped.add(e.boxId);
+  if (dropped.size) doc.annots = (doc.annots || []).filter((a) => !dropped.has(a.id));
+  doc.textEdits = [];
+  doc.stamps = [];
+  doc.newFields = [];
+  doc.pageOps = null;
+  doc.pageRotate = {};
+  doc.crops = {};
+  doc.overlay = null;
+  rebaseHistory(doc);
+}
+
 export async function saveDoc(doc = activeDoc()) {
   if (!doc) return false;
   if (!doc.path) return saveDocAs(doc);
@@ -2309,13 +2341,14 @@ export async function saveDoc(doc = activeDoc()) {
   try {
     setBusy(true, 'Saving…');
     let bytes = await buildDocBytes(doc);
+    const warnings = drainExportWarnings();
     const checked = await proofForSave(doc, bytes);
     if (!checked) { setBusy(false); return false; }
     bytes = checked;
+    if (!(await auditBeforeWrite(doc, bytes, warnings))) { setBusy(false); return false; }
     const res = await window.api.writeFile(doc.path, bytes, { backup: settings.backupBeforeSave });
     if (!res.ok) throw new Error(res.error);
-    doc.bytes = bytes;
-    doc.redactionProof = null;
+    commitSavedBytes(doc, bytes);
     // Local version history is fire-and-forget: a timeline failure must never
     // turn a successful save into a failure.
     snapshotOnSave(doc, bytes);
@@ -2341,15 +2374,16 @@ export async function saveDocAs(doc = activeDoc()) {
   try {
     setBusy(true, 'Saving…');
     let bytes = await buildDocBytes(doc);
+    const warnings = drainExportWarnings();
     const checked = await proofForSave(doc, bytes);
     if (!checked) { setBusy(false); return false; }
     bytes = checked;
+    if (!(await auditBeforeWrite(doc, bytes, warnings))) { setBusy(false); return false; }
     const res = await window.api.writeFile(path, bytes, { backup: settings.backupBeforeSave });
     if (!res.ok) throw new Error(res.error);
     doc.path = path;
     doc.name = path.split(/[\\/]/).pop();
-    doc.bytes = bytes;
-    doc.redactionProof = null;
+    commitSavedBytes(doc, bytes);
     snapshotOnSave(doc, bytes);
     setClean(doc);
     addRecent(path, doc.name);
@@ -3565,6 +3599,123 @@ async function visualProofForSave(doc, bytes) {
  * turn those pages into images and re-check, keep the file as it is, or stop.
  * Returning null means "do not write".
  */
+/**
+ * Prove that every committed text edit is actually IN the bytes a save is about
+ * to write.
+ *
+ * `applyTextEdit` draws the replacement itself, but "the code drew something" is
+ * not the same claim as "the file contains it": a fallback path can drop the
+ * text, a font can fail to encode a glyph, a page can be re-indexed by a page
+ * operation. The round-2 review (docs/AiPDF-Editor-Review.pdf) rejected the
+ * candidate precisely because the app showed the replacement and reported
+ * "Saved" while the file still held the original words — so the save path now
+ * reads back its own output and compares, instead of trusting the writer.
+ *
+ * Extraction is the same pdf.js build the viewer uses, so a string this check
+ * cannot find is a string Find, copy-paste and a screen reader cannot find
+ * either. That is the property under test.
+ *
+ * @returns {{ok: boolean, checked: number, missing: {page:number,text:string}[],
+ *            unavailable?: boolean, error?: string}}
+ */
+export async function verifyTextEditsInBytes(doc, bytes) {
+  const edits = (doc.textEdits || []).filter((e) => String(e.text || '').trim());
+  if (!edits.length) return { ok: true, checked: 0, missing: [] };
+  const squash = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  // A page operation renumbers pages, so an edit's `page` is a SOURCE index that
+  // the writer remaps. Without a page operation the indices are identity and the
+  // check can stay per page; with one, every page has to be read.
+  const renumbered = !!(doc.pageOps && doc.pageOps.items);
+  const wanted = renumbered
+    ? null
+    : [...new Set(edits.map((e) => e.page))].filter((p) => Number.isInteger(p) && p >= 0);
+  const hay = new Map();
+  try {
+    const pdfjsLib = await import('/v/pdf.min.mjs');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '/v/pdf.worker.min.mjs';
+    const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0), useSystemFonts: false }).promise;
+    const indices = wanted || Array.from({ length: pdf.numPages }, (_, i) => i);
+    for (const p of indices) {
+      if (p >= pdf.numPages) continue;
+      const tc = await (await pdf.getPage(p + 1)).getTextContent();
+      hay.set(p, squash(tc.items.map((x) => x.str || '').join(' ')));
+    }
+    try { pdf.destroy(); } catch { /* ignore */ }
+  } catch (e) {
+    return { ok: false, checked: edits.length, missing: [], unavailable: true, error: e.message || String(e) };
+  }
+  const whole = renumbered ? [...hay.values()].join(' ') : '';
+  const missing = [];
+  for (const e of edits) {
+    const text = squash(e.text);
+    if (!text) continue;
+    const found = renumbered ? whole.includes(text) : (hay.get(e.page) || '').includes(text);
+    if (!found) missing.push({ page: e.page, text: String(e.text) });
+  }
+  return { ok: missing.length === 0, checked: edits.length, missing };
+}
+
+/** How each export warning reads to a person. */
+const EXPORT_WARNING_TEXT = {
+  'cover-fallback': (w) => `page ${w.page + 1}: the original words could not be removed (${w.reason || 'unsupported source'}), so they are still searchable in the file even though they are hidden on screen`,
+  overset: (w) => `page ${w.page + 1}: ${w.remaining} line${w.remaining === 1 ? '' : 's'} of the replacement did not fit and ${w.remaining === 1 ? 'was' : 'were'} not written`,
+  'empty-write': (w) => `page ${w.page + 1}: the replacement produced no drawable text and was not written`,
+};
+
+/**
+ * The last gate before the app is allowed to say "Saved".
+ *
+ * Two questions, both answered from the candidate bytes rather than from the
+ * model that produced them: did every committed edit land in the file, and did
+ * the writer have to fall back to something the user must know about? Anything
+ * that fails is named on screen with a page number, and the default answer is
+ * Cancel — an omitted edit is never reported as a successful save.
+ *
+ * @returns {Promise<boolean>} true when the write may proceed.
+ */
+async function auditBeforeWrite(doc, bytes, warnings = drainExportWarnings()) {
+  const verdict = await verifyTextEditsInBytes(doc, bytes);
+  const missing = verdict.missing || [];
+  const notes = warnings
+    .filter((w) => EXPORT_WARNING_TEXT[w.kind])
+    .map((w) => EXPORT_WARNING_TEXT[w.kind](w));
+  if (verdict.unavailable) {
+    notes.unshift(`the saved file could not be read back to confirm the edits (${verdict.error || 'unknown error'})`);
+  }
+  if (!missing.length && !notes.length) return true;
+
+  const rows = [];
+  for (const m of missing) rows.push({ kind: 'missing', text: `page ${m.page + 1}: “${String(m.text).slice(0, 120)}” is NOT in the file that would be saved` });
+  for (const n of notes) rows.push({ kind: 'warn', text: n });
+  const blocking = missing.length > 0;
+
+  const go = await showModal({
+    title: blocking ? 'Some edits could not be written' : 'This save changes more than it shows',
+    width: 'narrow',
+    body: (b) => {
+      b.appendChild(el('div', {
+        style: { lineHeight: '1.55', userSelect: 'text' },
+        text: blocking
+          ? 'The app would be lying if it called this a successful save: the text below is on screen but not in the file. Cancel, fix the page, and save again — or save anyway and keep the warning.'
+          : 'The file would be written, but these changes behave differently from what the page shows. Read them before continuing.',
+      }));
+      const list = el('ul', { style: { margin: '10px 0 0', paddingLeft: '18px', lineHeight: '1.5', userSelect: 'text' } });
+      for (const r of rows) {
+        list.appendChild(el('li', {
+          text: r.text,
+          style: { color: r.kind === 'missing' ? 'var(--danger, #b91c1c)' : 'inherit', marginBottom: '6px' },
+        }));
+      }
+      b.appendChild(list);
+    },
+    buttons: [
+      { label: 'Cancel save', value: null, kind: 'ghost', default: true },
+      { label: blocking ? 'Save anyway' : 'Continue', value: 'go', kind: 'danger' },
+    ],
+  });
+  return go === 'go';
+}
+
 export async function proofForSave(doc, bytes, verify = verifyRedactions) {
   const proof = doc.redactionProof || [];
   if (!proof.length) return visualProofForSave(doc, bytes);

@@ -22,7 +22,7 @@
  *
  * Run from the repo root: node scripts/build-web.mjs
  */
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, copyFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,6 +31,7 @@ const RENDERER = path.join(ROOT, 'src', 'renderer');
 const NM = path.join(ROOT, 'node_modules');
 const TESSDATA = path.join(ROOT, 'vendor', 'tessdata');
 const OUT = path.join(ROOT, 'web-dist');
+const VERSION = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 
 const FILES = [
   ['/v/pdf.min.mjs', path.join(NM, 'pdfjs-dist', 'build', 'pdf.min.mjs')],
@@ -78,6 +79,26 @@ function main() {
 
   // 1. Renderer: html, css, js, the fixture used by the start-page samples.
   cpSync(RENDERER, OUT, { recursive: true });
+
+  // 1b. Stamp the release version into the renderer, so the in-app label always
+  //     names the build that was actually cut (see web-shim.js `version`).
+  let stamped = 0;
+  for (const dir of ['js']) {
+    const abs = path.join(OUT, dir);
+    if (!existsSync(abs)) continue;
+    for (const entry of readdirSync(abs, { withFileTypes: true })) {
+      if (!entry.isFile() || !/\.(js|mjs)$/.test(entry.name)) continue;
+      const file = path.join(abs, entry.name);
+      const before = readFileSync(file, 'utf8');
+      if (!before.includes('__AIPDF_VERSION__')) continue;
+      writeFileSync(file, before.split('__AIPDF_VERSION__').join(VERSION));
+      stamped++;
+    }
+  }
+  if (!stamped) {
+    console.error('build-web: no file carried __AIPDF_VERSION__ — the in-app version label would be wrong');
+    process.exit(1);
+  }
 
   // 2. Single-file vendored libraries at their server.js routes.
   for (const [route, src] of FILES) {

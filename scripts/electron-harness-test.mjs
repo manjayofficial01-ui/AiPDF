@@ -92,9 +92,15 @@ await checkAsync('process-tree cleanup terminates both parent and child', async 
   });
   try {
     const deadline = Date.now() + 5000;
-    while (!fs.existsSync(pidFile) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
-    assert.ok(fs.existsSync(pidFile), 'parent did not write child PID');
-    const { child: childPid } = JSON.parse(fs.readFileSync(pidFile, 'utf8'));
+    // writeFileSync truncates before it writes, so a poll can observe an empty
+    // file. Retry the parse instead of racing the writer.
+    let pids = null;
+    while (!pids && Date.now() < deadline) {
+      try { pids = JSON.parse(fs.readFileSync(pidFile, 'utf8')); } catch { /* not written yet */ }
+      if (!pids) await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.ok(pids, 'parent did not write child PID');
+    const { child: childPid } = pids;
     stopProcessTree(parent, 'SIGKILL');
     await waitForExit(parent, 3000);
     const childDeadline = Date.now() + 3000;

@@ -1,9 +1,9 @@
 # AiPDF Editor — Web Edition Accessibility Conformance Statement
 
-**Register item:** G10 · **Release gate:** RG6 · **Published:** 5 December 2026 (updated same day, after the fix pass)
-**Build audited:** browser edition v3.0.0-dev (`web-dist/`, produced from `src/renderer/` by `npm run build:web`)
+**Register item:** G10 · **Release gate:** RG6 · **Published:** 5 December 2026 (updated same day, after the fix pass and again after the v3.0.0 rebuild)
+**Build audited:** browser edition **v3.0.0** (`web-dist/`, stamped `3.0.0-web`, produced from `src/renderer/` by `npm run build:web`)
 **Result:** 7 of 7 criteria pass · 0 fail · 0 untested — **0 blocking failures at 320 CSS px**
-**Verdict:** the G10 success metric (“conformance statement published; zero blocking failures at 320 px”) is **met**.
+**Verdict:** the G10 success metric ("conformance statement published; zero blocking failures at 320 px") is **met**.
 
 This statement covers the **web edition** only. The Electron desktop chrome is a different surface and was not re-measured here (the 2026-11-11 desktop audit lives in `docs/UI-UX-AUDIT-2026-11-11.md`; the desktop chrome gates `npm run test:chrome-layout` and `npm run test:ux-verify` were re-run after the fix pass and are green).
 

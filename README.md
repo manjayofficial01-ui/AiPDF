@@ -126,6 +126,13 @@ Mapped from the capabilities that define the category leaders:
 | **Full native Tools menu (v2.26)** | A top‑level `&Tools` menu exposes the complete 36‑tool catalogue, grouped Select / Text / Draw / Edit. Every ribbon tool has a native menu item and a dispatch case; `test:appearance` fails if either is missing. | — |
 | **Settings search (v2.30)** | The Settings dialog opens with a fuzzy search field already focused. It searches all ten sections — 52 labelled preferences — including a setting's own hint text and the words inside its control, so "tesseract" finds the OCR engine. Results are grouped by section; picking one opens its section, filters it and highlights the row. Keyboard throughout: `↑`/`↓` walk the results, `Enter` opens one, `Esc` clears the search without closing the dialog. | Acrobat · Foxit |
 | **Chrome accessibility floor (v2.30)** | Ribbon groups keep their natural width, so a button can no longer land on the next group's label (**0 collisions and 0 px of spill across all 11 tabs**). Every interactive chrome control reaches the WCAG 2.2 AA 2.5.8 minimum of 24×24 CSS px as a *pointer* target without growing its painted box, and no information‑bearing chrome label sits below 10.5 px. | — |
+| **MCP server (v3.0)** | The editor speaks the **Model Context Protocol** over stdio, so Claude, Copilot or any MCP client can drive it locally. The tool catalogue is read from the running editor at run time (**27 tools**), so the server can never drift from the app. Every automated edit runs the editor's own operations and inherits its write proof — an export that cannot be proven is blocked, never waved through. `window.aipdf` stays as the plain-script fallback, and the app opens **no listener** beyond Chromium's loopback debugging port. | Foxit MCP server · Acrobat ChatGPT surface |
+| **Offline auto‑tagging (v3.0)** | The Accessibility Checker can now *fix* a PDF/UA file, not just report on it. A non‑tagged document is read with pdf.js, its headings, paragraphs and tables are inferred from the page geometry and the document's own font‑size statistics, and a real structure tree is written — `/StructTreeRoot` elements pointing at marked‑content identifiers that exist in the page content streams, plus `/MarkInfo`, `/Lang` and `/ViewerPreferences`. **Entirely offline**: the module contains no network call, and the app's process tree showed **0 non‑loopback listeners** while it ran. | Adobe Auto‑Tag (cloud API) |
+| **aipdf‑cli (v3.0)** | A **local, offline, documented CLI** over the editor's own automation: `page list`, `rotate`, `merge`, `export`, `ocr` and `batch`. Every run writes a **JSON manifest** — per file, the output path, byte length, the sha256 of input and output, the operation, status and error. It is a batch facade, not a cloud service: no server, no account, no outbound network. | Foxit PDF Services API · Adobe Acrobat APIs |
+| **Project workspace (v3.0)** | A **project is a folder**, not an account. Point AiPDF at a folder containing `aipdf-project.json`, add, remove and reorder its documents, and export the set as an editable **DOCX, Markdown or HTML** deliverable generated on the machine from the document text read locally with pdf.js. No sign‑in, no server, no upload — the modules contain no network call at all. | Acrobat PDF Spaces · Foxit AI Workspace |
+| **Open from a cloud folder (v3.0)** | OneDrive, Dropbox, Google Drive, iCloud Drive, Box and pCloud are detected from the clients' own published locations, plus any folder carrying a sync marker. A PDF inside a mounted folder is opened **at its absolute path** and saved back to that same file — no import, no copy, no "(1)", no temp duplicate. In the browser the File System Access API keeps the file handle so the edit lands in the file's own location. | Acrobat SharePoint/Cloud Storage connectors |
+| **Local model discovery (v3.0)** | Settings ▸ AI assistant gains a **Local models** panel: detect a local endpoint, list every model with its size in bytes, and press Use — provider, base URL, model, auth mode `none` and an empty key are written for you, so a working offline AI session needs **no pasted URL**. The probe runs in the main process because the renderer's CSP blocks a fetch to `localhost` — the security policy was not weakened, the probe moved. No multi‑GB runtime is bundled. | Foxit on‑device models via Foundry Local |
+| **Web edition accessibility (v3.0)** | The browser edition now has a **published WCAG 2.2 AA conformance statement** and passes it: **7 of 7 criteria, 0 blocking failures at 320 CSS px** — no two‑axis scrolling, every text node ≥ 4.5:1, every control boundary ≥ 3:1, all 93 focus stops visible and unobscured. The earlier failing list (19 blocking failures) is kept in the statement so the change is auditable. | Acrobat / Foxit |
 
 ---
 
@@ -160,6 +167,73 @@ running app and regression-gated by a command that fails if the behaviour comes 
 - **The reviewer evidence package is a build step.** `npm run test:evidence` regenerates
   `dist-evidence/AiPDF-Editor-Round-3-Evidence.zip` — fixtures, repro commands, screenshots, logs
   and a `REVIEW.md` that states the archive's own limits — instead of it being hunted for by hand.
+
+## What v3.0 closes
+
+v3.0 closes **every item still open** in the gap analysis
+([`gap-analysis-2026-12-05.md`](gap-analysis-2026-12-05.md), plan in
+[`docs/ROADMAP-2026.md`](docs/ROADMAP-2026.md)) — the four remaining table-stakes items *and* the
+five Strategic Bets. They were planned as two releases (v2.31 and v3.0) and shipped as **one
+release on one branch, verified in one sweep**. Every item below is measured in the running app
+and regression-gated by a command that fails if the behaviour comes back.
+
+- **Any AI agent can drive the editor.** AiPDF speaks the **Model Context Protocol** over stdio, so
+  Claude, Copilot or any MCP client can call it locally. The tool list is read from the running
+  editor at run time (**27 tools**), so the server can never drift from the app, and every
+  automated edit inherits the editor's own write proof — an export that cannot be proven is
+  blocked, never waved through. `window.aipdf` remains as the plain-script fallback, and the app
+  opens **no listener** beyond Chromium's loopback debugging port.
+  Gate: `npm run test:mcp` (15 checks).
+- **A PDF/UA file can be fixed offline, not just diagnosed.** The Accessibility Checker now
+  *auto-tags*: it reads the document with pdf.js, infers headings, paragraphs and tables from the
+  page geometry and the document's own font-size statistics, and writes a real structure tree that
+  points at marked-content identifiers which exist in the page content streams. The module has
+  **no network call at all** — the app's process tree showed 0 non-loopback listeners while it ran.
+  Gate: `npm run test:autotag` (45 checks; the app's own checker, re-run on the re-opened file,
+  reports tagged / structure-tree / language / headings / tables all passing).
+- **Batch work has a documented local CLI.** `aipdf-cli` rotates, merges, exports and OCRs a folder
+  of PDFs and writes a **JSON manifest** — per file, the output path, byte length, the sha256 of
+  input and output, the operation, status and error. It is a local batch facade, not a cloud
+  service: no server, no account, no outbound network.
+  Gate: `npm run test:aipdf-cli` (40 checks over 50 PDFs).
+- **A document set becomes a deliverable, locally.** A project is a **folder**, not an account.
+  Point AiPDF at it, order the documents, and export an editable **DOCX, Markdown or HTML**
+  deliverable generated on the machine. No sign-in, no upload.
+  Gate: `npm run test:project` (36 checks).
+- **A PDF in a synced folder can be edited where it lives.** OneDrive, Dropbox, Google Drive,
+  iCloud Drive, Box and pCloud are detected from the clients' own published locations; the document
+  keeps its absolute path and a save writes back to that exact file — no import, no copy, no
+  "(1)". The browser edition uses the File System Access API and writes back through the file
+  handle. Gate: `npm run test:cloud-open` (22 checks).
+- **Local AI needs no pasted URL.** Settings ▸ AI assistant detects a local endpoint, lists every
+  model with its size in bytes, and writes provider, base URL, model, auth mode `none` and an
+  empty key for you. The probe runs in the main process because the renderer's CSP blocks a fetch
+  to `localhost` — the security policy was not weakened, the probe moved. No multi-GB runtime is
+  bundled. Gate: `npm run test:local-models` (13 checks).
+- **The browser edition has a published accessibility target.** The first audit found it **failing**
+  — 19 blocking failures at 320 CSS px. All 19 are fixed and the statement is published:
+  **7 of 7 criteria pass, 0 blocking**, with the earlier failing list kept so the change is
+  auditable rather than merely asserted. Gate: `npm run test:web-a11y`
+  (see [`docs/A11Y-CONFORMANCE.md`](docs/A11Y-CONFORMANCE.md)).
+- **Performance is characterised and budgeted instead of guessed.** The probe now measures a
+  **300-page image-heavy PDF** (98.4 MB, no text layer) the way a user sees it — the clock stops
+  when the canvas carries real ink: **1388 ms** to the first painted frame, **995.9 MB** working
+  set at that frame, peaking at **2202.0 MB**. Idle memory is broken down per process role (renderer
+  116.6 MB, main 103.5 MB, GPU 77.6 MB, utility 53.2 MB — 166.4 MB of it is actually the app's
+  own private memory), and every metric has a published budget that a command enforces. Gates:
+  `npm run perf:probe`, `npm run perf:gate` (30 budgets pass, 3 reported *not exercised* rather
+  than passed).
+
+### What v3.0 does not claim
+
+- **The idle-footprint target was not met.** The register asked for a ≥ 25 % reduction in idle
+  working set. The best repeatable candidate measured **−4 %**; the 356.7 MB headline
+  double-counts shared pages, and the unique private footprint is **166.4 MB**. That is recorded
+  as a measured negative result, not a win.
+- **The web edition's LCP / INP / CLS p75 is unknown.** There is no production traffic, so there is
+  no field data; the gate reports those budgets as *not exercised*, never as passes.
+- **The real `ollama pull` download was not exercised** — no `ollama` binary is installed on this
+  machine.
 
 ## What v2.26 closes
 
@@ -763,21 +837,30 @@ window (via `scripts/win-visible.ps1`) and that `requestAnimationFrame` fires.
   a plan cannot mutate anything before you approve it, and an approved change is
   confirmed in the bytes that were written (`test:trust`, `test:redact`,
   `test:editplan`).
+- v3.0 closed **every item the gap analysis left open**: an **MCP stdio server** over the
+  editor's own automation surface (the tool catalogue is read from the running editor at run
+  time, so the server cannot drift from the app), **offline PDF/UA auto-tagging** that writes a
+  real `/StructTreeRoot`, a **local `aipdf-cli`** that batches a folder of PDFs, a **local project
+  workspace** that turns a folder of documents into an editable DOCX/Markdown/HTML deliverable,
+  **opening a PDF from a mounted cloud folder** and editing it in place, a **local-model discovery
+  panel**, a **published accessibility conformance statement** for the browser edition (19 blocking
+  failures at 320 CSS px fixed, 7 of 7 criteria passing), and a **published performance budget**
+  with a gate that enforces it. Each has its own gate; see
+  [`docs/ROADMAP-2026.md`](docs/ROADMAP-2026.md).
 - v2.30 added the **settings search** (fuzzy, across all ten sections, focused on open), a
   **ribbon-layout fix** (0 label collisions, 0 group spill, every chrome control at a ≥ 24×24 CSS
   px pointer target, a 10.5 px chrome type floor), **two truthfulness fixes** (the status bar now
   agrees with Document information after a structural change; a blank page is labelled "Empty"
   rather than "OCR"), and a **reviewer evidence archive** that is now generated by a command
-  (`npm run test:evidence`). Each has its own gate; see
-  [`docs/ROADMAP-2026.md`](docs/ROADMAP-2026.md) for what is still open and why.
+  (`npm run test:evidence`). Each has its own gate.
 - v2.25 added an offline **checker and repair surface** for PDF/UA / WCAG
   (tag order, `/Lang`, alt text, headings, table structure) plus document
   forensics, the Trust Center ledger and a local version timeline. The checker
   reports uncertain repairs rather than pretending they succeeded.
-- Still open against the same checklist: **writing** tagged PDF / PDF‑UA output
-  from scratch (the checker does not author a full `/StructTreeRoot`), a visual
-  page‑image diff alongside the text diff, batch operations across a folder of
-  files, a full MCP server transport, and PDF→Excel. Cryptographic *signing* is
+- Still open against the same checklist: a **visual page-image diff** alongside the text diff
+  (the diff is text-based today), **PDF→Excel**, and the idle-footprint *target* — G15 asked for a
+  ≥ 25 % reduction and the honest answer after measurement is that no safe one exists by flag
+  tuning, so it is recorded as a measured negative rather than a win. Cryptographic *signing* is
   out of scope — the app protects existing signatures rather than creating them.
 - The old "legacy red" list is gone: it was caused by CDP suites sharing one
   Electron `userData` profile and by stale harness hit points (presses below

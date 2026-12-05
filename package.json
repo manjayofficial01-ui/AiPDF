@@ -74,6 +74,7 @@
     "test:smoke": "node scripts/smoke-pdf.mjs",
     "test:launch": "node scripts/launch-test.mjs",
     "test:audit": "node scripts/audit-imports.mjs",
+    "test:audit-control": "node scripts/audit-imports.test.mjs",
     "test:forensics": "node scripts/forensics-test.mjs",
     "test:assurance": "node scripts/assurance-test.mjs",
     "test:appearance": "node scripts/appearance-test.mjs",

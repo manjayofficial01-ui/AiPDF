@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 
-const DIR = 'src/renderer/js';
+const DIR = process.argv[2] || 'src/renderer/js';
 const files = readdirSync(DIR).filter(f => f.endsWith('.js'));
 const exportsMap = {};
 
@@ -105,6 +105,125 @@ const KEYWORDS = new Set([
   'function', 'class', 'const', 'let', 'var', 'async', 'export', 'import', 'default',
 ]);
 
+/* ── Binding analysis ──────────────────────────────────────────────────────
+ *
+ * A call site is only a defect when the name it calls is bound NOWHERE in the
+ * file. Deciding that means knowing every way a name can be bound, and the
+ * three that used to be invisible here produced false positives:
+ *
+ *   - a parameter with a default value binds the PARAMETER, not the default
+ *     (`verify = verifyRedactions` binds `verify`);
+ *   - a parameter list may itself contain parentheses — a default arrow
+ *     function (`shouldPause = async () => false`) or a default method call
+ *     (`readFile = window.api.readFile.bind(window.api)`) — so the list has to
+ *     be matched with balanced brackets, not `[^()]*`;
+ *   - a named function EXPRESSION binds its own name (`function onFocus() {}`).
+ */
+
+const OPEN = '([{';
+const CLOSE = ')]}';
+
+/** Split `src` on `sep`, ignoring separators nested in brackets or strings. */
+function splitTop(src, sep = ',') {
+  const parts = [];
+  let depth = 0;
+  let cur = '';
+  let quote = null;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quote) {
+      cur += c;
+      if (c === quote && src[i - 1] !== '\\') quote = null;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') { quote = c; cur += c; continue; }
+    if (OPEN.includes(c)) depth++;
+    else if (CLOSE.includes(c)) depth--;
+    if (c === sep && depth === 0) { parts.push(cur); cur = ''; continue; }
+    cur += c;
+  }
+  if (cur.trim()) parts.push(cur);
+  return parts;
+}
+
+/** The index of `ch` at bracket depth 0, or -1. */
+function topIndexOf(src, ch) {
+  let depth = 0;
+  let quote = null;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quote) { if (c === quote && src[i - 1] !== '\\') quote = null; continue; }
+    if (c === '"' || c === "'" || c === '`') { quote = c; continue; }
+    if (OPEN.includes(c)) depth++;
+    else if (CLOSE.includes(c)) depth--;
+    else if (c === ch && depth === 0) return i;
+  }
+  return -1;
+}
+
+/** The identifiers a binding pattern introduces. */
+function patternNames(pattern, out) {
+  let p = pattern.trim();
+  if (!p) return;
+  if (p.startsWith('...')) { patternNames(p.slice(3), out); return; }
+
+  /* A default value is not a binding: `{ readFile = fn() }` binds `readFile`. */
+  const eq = topIndexOf(p, '=');
+  if (eq >= 0) { patternNames(p.slice(0, eq), out); return; }
+
+  if (p.startsWith('{')) {
+    const close = p.lastIndexOf('}');
+    const inner = close > 0 ? p.slice(1, close) : p.slice(1);
+    for (const part of splitTop(inner)) {
+      const seg = part.trim();
+      if (!seg) continue;
+      if (seg.startsWith('...')) { patternNames(seg.slice(3), out); continue; }
+      const colon = topIndexOf(seg, ':');
+      if (colon >= 0) { patternNames(seg.slice(colon + 1), out); continue; }
+      patternNames(seg, out);
+    }
+    return;
+  }
+
+  if (p.startsWith('[')) {
+    const close = p.lastIndexOf(']');
+    const inner = close > 0 ? p.slice(1, close) : p.slice(1);
+    for (const part of splitTop(inner)) {
+      const seg = part.trim();
+      if (!seg) continue;
+      patternNames(seg, out);
+    }
+    return;
+  }
+
+  const colon = topIndexOf(p, ':');
+  if (colon >= 0) p = p.slice(0, colon);
+  if (/^[A-Za-z0-9_$]+$/.test(p)) out.add(p);
+}
+
+/** Every balanced `(...)` group in the source, with its body. Nested groups are
+ *  recorded too — `new Promise((resolve, reject) => …)` hides its parameter
+ *  list inside the call's own parentheses. */
+function parenGroups(src) {
+  const groups = [];
+  const stack = [];
+  let quote = null;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quote) { if (c === quote && src[i - 1] !== '\\') quote = null; continue; }
+    if (c === '"' || c === "'" || c === '`') { quote = c; continue; }
+    if (c === '(') { stack.push({ start: i, end: -1, body: '' }); continue; }
+    if (c === ')') {
+      const g = stack.pop();
+      if (!g) continue;
+      g.end = i + 1;
+      g.body = src.slice(g.start + 1, i);
+      groups.push(g);
+    }
+  }
+  return groups;
+}
+
 let problems = 0;
 let checked = 0;
 for (const f of files) {
@@ -146,32 +265,50 @@ for (const f of files) {
   /* Names introduced by parameter lists (callbacks, destructuring) and by
      object-literal method definitions are bindings too. */
   const extra = new Set();
-  const rxFn = /(?:function\s*\*?\s*[A-Za-z0-9_$]*\s*)?\(([^()]*)\)\s*(?:=>|\{)/g;
-  let pm;
-  while ((pm = rxFn.exec(raw)) !== null) {
-    for (const part of pm[1].split(',')) {
-      const seg = part.replace(/[{}[\].\s]/g, ' ').trim().split(/\s+/).pop();
-      if (seg && /^[A-Za-z0-9_$]+$/.test(seg) && seg !== 'async') extra.add(seg);
+
+  /* A named function expression binds its own name, wherever it appears. */
+  for (const m of raw.matchAll(/\bfunction\s*\*?\s*([A-Za-z0-9_$]+)\s*\(/g)) extra.add(m[1]);
+
+  /* Every `(...)` that is followed by `=>` or `{` is a parameter list. The
+     brackets are matched in balance, so a default value that contains
+     parentheses (`shouldPause = async () => false`) does not hide the list. */
+  for (const g of parenGroups(src)) {
+    const after = src.slice(g.end).replace(/^\s+/, '');
+    if (!after.startsWith('=>') && !after.startsWith('{')) continue;
+    for (const part of splitTop(g.body)) {
+      patternNames(part, extra);
     }
   }
-  for (const m of raw.matchAll(/[{,;\n]\s*(?:async\s+)?([A-Za-z0-9_$]+)\s*\([^)]*\)\s*\{/g)) extra.add(m[1]);
+
+  /* A single-identifier arrow parameter (`x => x * 2`) has no parentheses. */
+  for (const m of raw.matchAll(/(?:^|[^.\w$])([A-Za-z0-9_$]+)\s*=>/g)) extra.add(m[1]);
+
+  /* Object-literal method definitions: `{ name(...) {`, `, name(...) {`. */
+  for (const m of raw.matchAll(/[{,;\n]\s*(?:async\s+)?([A-Za-z0-9_$]+)\s*\(/g)) {
+    const rest = raw.slice(m.index + m[0].length);
+    const close = rest.indexOf(')');
+    if (close < 0) continue;
+    const after = rest.slice(close + 1).replace(/^\s+/, '');
+    if (!after.startsWith('{')) continue;
+    extra.add(m[1]);
+  }
+
   {
-    const rx = /(?:const|let|var)\s*\{/g;
+    /* Destructuring declarations bind their names: `const { a, b: c } = obj`
+       and `const [x, y] = arr` both introduce identifiers. */
+    const rx = /(?:const|let|var)\s*([{\[])/g;
     let dm;
-    while ((dm = rx.exec(raw)) !== null) {
-      let depth = 1, k = dm.index + dm[0].length;
-      while (k < raw.length && depth > 0) {
-        if (raw[k] === '{') depth++;
-        else if (raw[k] === '}') depth--;
+    while ((dm = rx.exec(src)) !== null) {
+      const open = dm[1];
+      const close = open === '{' ? '}' : ']';
+      let depth = 1;
+      let k = dm.index + dm[0].length;
+      while (k < src.length && depth > 0) {
+        if (src[k] === open) depth++;
+        else if (src[k] === close) depth--;
         k++;
       }
-      const body = raw.slice(dm.index + dm[0].length, k - 1).replace(/\{[^{}]*\}/g, ',');
-      for (const part of body.split(',')) {
-        const seg = part.trim();
-        if (!seg) continue;
-        const dot = seg.split(':').pop().split('=')[0].trim();
-        if (/^[A-Za-z0-9_$]+$/.test(dot)) extra.add(dot);
-      }
+      patternNames(src.slice(dm.index + dm[0].length - 1, k), extra);
     }
   }
 

@@ -160,10 +160,14 @@ npm run test:ux-verify         # 19 checks (pre-existing chrome gate)
 npm run perf:probe             # writes docs/PERF-BASELINE.json
 ```
 
-**Not part of any release claim:** `npm run test:audit` was already failing before this
-branch, and all of its findings are false positives of the same family — bindings the
-audit's static heuristics cannot see (a destructured parameter default, a named function
-expression, a destructured dynamic import). v3.0.0 did not add any: the count went from
-**8 findings to 5** when the new `cloudopen.js` module was rewritten into the form the
-audit understands, and the remaining five sit in files v3.0.0 did not touch
-(`app.js`, `batch.js`, `batch-core.js`, `web-shim.js`).
+**The import audit is green too.** `npm run test:audit` was already failing before this
+branch, and every one of its findings was a false positive of the same family — bindings its
+static heuristics could not see: a parameter with a default value (`verify = verifyRedactions`
+binds `verify`, not the default expression), a parameter list that itself contains parentheses
+(`shouldPause = async () => false`), and a named function expression (`function onFocus() {}`).
+The auditor now reads all three, plus renamed destructuring (`const { helper: renamed } = PL`)
+and array destructuring, so `npm run test:audit` exits **0** over **2,720 call sites in 60
+files**. The rewrite is guarded by its own negative control, `npm run test:audit-control`
+(6 checks): it must still report a call to a name bound nowhere, an import of a name the
+target module does not export, and an import from a module that does not exist. A gate that
+passes by looking less would be worse than a red one.

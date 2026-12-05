@@ -11,6 +11,7 @@ import { el } from './util.js';
 import { showModal, confirmDialog } from './dialog.js';
 import { svgIcon } from './icons.js';
 import { fuzzyScore } from './fuzzy.js';
+import { detectLocalAiDetailed, formatBytes } from './local-ai.js';
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -351,36 +352,142 @@ function buildAI(W) {
       W.setSub('ai', 'apiKey')('');
     }
   };
-  g.appendChild(row('Provider',
-    select(valSub('ai', 'provider'), [
-      ...(window.AIPDF_ANNA ? [['anna', 'Anna (host AI)']] : []),
-      ['openai', 'OpenAI'],
-      ['gemini', 'Google Gemini'],
-      ['openrouter', 'OpenRouter'],
-      ['groq', 'Groq'],
-      ['together', 'Together AI'],
-      ['deepseek', 'DeepSeek'],
-      ['mistral', 'Mistral'],
-      ['ollama', 'Ollama'],
-      ['lmstudio', 'LM Studio'],
-      ['custom', 'Custom'],
-    ], setAIProvider)));
-  g.appendChild(row('Base URL',
-    textInput(valSub('ai', 'baseUrl'), { placeholder: 'https://api.openai.com/v1' }, W.setSub('ai', 'baseUrl'))));
-  g.appendChild(row('Model',
-    textInput(valSub('ai', 'model'), { placeholder: 'gpt-4o-mini' }, W.setSub('ai', 'model'))));
-  g.appendChild(row('API key',
-    textInput(valSub('ai', 'apiKey'), { type: 'password', autocomplete: 'off' }, W.setSub('ai', 'apiKey')),
+  // The manual connection rows, kept as they were. The local-models panel
+  // below refreshes them so the two ways of setting the same thing agree.
+  const providerSel = select(valSub('ai', 'provider'), [
+    ...(window.AIPDF_ANNA ? [['anna', 'Anna (host AI)']] : []),
+    ['openai', 'OpenAI'],
+    ['gemini', 'Google Gemini'],
+    ['openrouter', 'OpenRouter'],
+    ['groq', 'Groq'],
+    ['together', 'Together AI'],
+    ['deepseek', 'DeepSeek'],
+    ['mistral', 'Mistral'],
+    ['ollama', 'Ollama'],
+    ['lmstudio', 'LM Studio'],
+    ['custom', 'Custom'],
+  ], setAIProvider);
+  const baseUrlInput = textInput(valSub('ai', 'baseUrl'), { placeholder: 'https://api.openai.com/v1' }, W.setSub('ai', 'baseUrl'));
+  const modelInput = textInput(valSub('ai', 'model'), { placeholder: 'gpt-4o-mini' }, W.setSub('ai', 'model'));
+  const apiKeyInput = textInput(valSub('ai', 'apiKey'), { type: 'password', autocomplete: 'off' }, W.setSub('ai', 'apiKey'));
+  const authSel = select(valSub('ai', 'authMode'), [
+    ['bearer', 'Authorization: Bearer'],
+    ['x-api-key', 'x-api-key'],
+    ['x-goog-api-key', 'x-goog-api-key'],
+    ['api-key', 'api-key'],
+    ['custom', 'Custom header'],
+    ['none', 'None'],
+  ], W.setSub('ai', 'authMode'));
+
+  /* ── Local models ───────────────────────────────────────────────────────
+     Detect an Ollama / LM Studio server that is already running on this
+     computer, list what it has with its size, and put one of those models to
+     work: one click sets the provider, the base URL, the model and "no auth",
+     so an offline session needs neither a pasted URL nor an API key. The probe
+     itself runs in the main process — the renderer may not fetch
+     http://localhost (the page CSP blocks it). */
+  const hasBridge = !!(window.api && typeof window.api.detectLocalAi === 'function');
+  const lmStatus = el('div', { class: 'local-models-status', text: 'Not checked yet.' });
+  const lmCommand = el('div', { class: 'local-models-cmd', hidden: true });
+  const lmList = el('div', { class: 'local-models-list' });
+  const lmBtn = el('button', { class: 'mini-btn', type: 'button', text: 'Detect local models' });
+
+  /** Fetch one model through the main process — never more than one. */
+  const pullLocalModel = async (name) => {
+    if (!window.api || typeof window.api.pullLocalAiModel !== 'function') {
+      return { ok: false, reason: 'no-bridge', error: 'Downloading a model needs the desktop app.' };
+    }
+    try {
+      return await window.api.pullLocalAiModel({ model: name });
+    } catch (err) {
+      return { ok: false, reason: 'error', error: String(err && err.message ? err.message : err) };
+    }
+  };
+
+  const showLocalModels = (found) => {
+    lmList.textContent = '';
+    if (!found) {
+      lmStatus.textContent = hasBridge
+        ? 'No local model server found. Start Ollama or LM Studio, then try again.'
+        : 'Local discovery needs the desktop app — the browser edition cannot reach a local model server. Set the base URL by hand.';
+      return;
+    }
+    const providerName = found.provider === 'ollama' ? 'Ollama' : 'LM Studio';
+    lmStatus.textContent = `✓ ${providerName} found at ${found.baseUrl} — ${found.models.length} model${found.models.length === 1 ? '' : 's'}.`;
+    for (const model of found.models) {
+      const useBtn = el('button', { class: 'mini-btn', type: 'button', text: 'Use', title: `Use ${model.name} as the AI model` });
+      useBtn.onclick = () => {
+        W.setSub('ai', 'provider')(found.provider);
+        W.setSub('ai', 'baseUrl')(found.baseUrl);
+        W.setSub('ai', 'model')(model.name);
+        W.setSub('ai', 'authMode')('none');
+        W.setSub('ai', 'apiKey')('');
+        // Show what the manual rows now hold.
+        providerSel.value = found.provider;
+        baseUrlInput.value = found.baseUrl;
+        modelInput.value = model.name;
+        apiKeyInput.value = '';
+        authSel.value = 'none';
+        lmCommand.hidden = true;
+        lmStatus.textContent = `✓ ${model.name} is the AI model — ${found.baseUrl}, no API key.`;
+      };
+      const getBtn = el('button', { class: 'mini-btn', type: 'button', text: 'Get', title: `Download ${model.name}` });
+      getBtn.onclick = async () => {
+        getBtn.disabled = true;
+        lmCommand.hidden = true;
+        lmStatus.textContent = `Downloading ${model.name}…`;
+        const result = await pullLocalModel(model.name);
+        getBtn.disabled = false;
+        if (result.ok) {
+          lmStatus.textContent = `✓ ${model.name} is downloaded.`;
+        } else if (result.reason === 'no-ollama-cli') {
+          lmStatus.textContent = 'The Ollama CLI is not installed — run this to fetch the model:';
+          lmCommand.textContent = result.command || `ollama pull ${model.name}`;
+          lmCommand.hidden = false;
+        } else {
+          lmStatus.textContent = `Download failed: ${result.error || 'unknown error'}`;
+        }
+      };
+      lmList.appendChild(el('div', { class: 'local-model' }, [
+        el('div', { class: 'local-model-name', text: model.name, title: model.name }),
+        el('div', { class: 'local-model-size', text: formatBytes(model.sizeBytes) }),
+        el('div', { class: 'local-model-actions' }, [useBtn, getBtn]),
+      ]));
+    }
+  };
+
+  lmBtn.onclick = async () => {
+    lmBtn.disabled = true;
+    lmCommand.hidden = true;
+    lmStatus.textContent = 'Looking for Ollama or LM Studio…';
+    try {
+      showLocalModels(await detectLocalAiDetailed());
+    } catch (err) {
+      lmStatus.textContent = `Detection failed: ${String(err && err.message ? err.message : err)}`;
+    } finally {
+      lmBtn.disabled = false;
+    }
+  };
+
+  g.appendChild(el('div', { class: 'local-models' }, [
+    el('div', { class: 'local-models-head' }, [
+      el('span', { class: 'local-models-title', text: 'Local models' }),
+      lmBtn,
+    ]),
+    el('div', { class: 'set-hint', text: 'Runs on this computer — no API key, no document upload.' }),
+    lmStatus,
+    lmCommand,
+    lmList,
+  ]));
+
+  // The manual connection rows, unchanged: a local endpoint can still be
+  // typed in by hand, exactly as before.
+  g.appendChild(row('Provider', providerSel));
+  g.appendChild(row('Base URL', baseUrlInput));
+  g.appendChild(row('Model', modelInput));
+  g.appendChild(row('API key', apiKeyInput,
     'Stored locally and sent only to your own endpoint.'));
-  g.appendChild(row('Auth mode',
-    select(valSub('ai', 'authMode'), [
-      ['bearer', 'Authorization: Bearer'],
-      ['x-api-key', 'x-api-key'],
-      ['x-goog-api-key', 'x-goog-api-key'],
-      ['api-key', 'api-key'],
-      ['custom', 'Custom header'],
-      ['none', 'None'],
-    ], W.setSub('ai', 'authMode'))));
+  g.appendChild(row('Auth mode', authSel));
 
   const tempOut = el('span', { class: 'set-val', text: Number(valSub('ai', 'temperature')).toFixed(1) });
   const writeTemp = W.setSub('ai', 'temperature');

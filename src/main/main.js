@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell, Menu, nativeTheme, safeStora
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
+const { spawn } = require('child_process');
 const { start } = require('./server');
 const { buildMenu } = require('./menu');
 const { buildFontIndex, defaultDirs } = require('./fontindex');
@@ -1016,6 +1017,203 @@ ipcMain.handle('ai:chat', async (_e, opts = {}) => {
   } catch (err) {
     return { ok: false, error: String(err && err.message ? err.message : err) };
   }
+});
+
+/* ---------------------------------------------------------- Local model discovery
+   The renderer cannot probe http://localhost:11434 by itself: the page's CSP
+   (connect-src 'self' https: data: blob:) blocks every such request, so an
+   in-page probe only ever worked against a stubbed fetch. The probe therefore
+   runs here, in the main process, and the renderer receives the result over
+   IPC.
+
+   Nothing is bundled and nothing is downloaded in the background: the panel
+   only ever reports what a server that is already running has, and a model
+   pull happens only when the user asks for one specific model. */
+
+const LOCAL_AI_DEFAULTS = {
+  ollamaUrl: 'http://localhost:11434',
+  lmStudioUrl: 'http://localhost:1234',
+  timeoutMs: 1500,
+};
+const LOCAL_AI_PULL_TIMEOUT = 15 * 60 * 1000;   // one model download, bounded
+const LOCAL_AI_PULL_OUTPUT_CAP = 64 * 1024;
+
+/** A local server base URL: http(s) only, without a trailing slash. */
+function localBase(url, fallback) {
+  const raw = String(url == null ? '' : url).trim() || String(fallback || '');
+  if (!proxyTarget(raw)) return null;
+  return raw.replace(/\/+$/, '');
+}
+
+/** GET a JSON document with a hard timeout; null when it is not there. */
+async function probeJson(url, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: { accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** A byte count, or null when the server did not report one. */
+function toSizeBytes(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** Ollama /api/tags → [{ name, sizeBytes }]. `size` is missing on old builds. */
+function readOllamaModels(json) {
+  const list = Array.isArray(json && json.models) ? json.models : [];
+  const out = [];
+  for (const item of list) {
+    const name = String((item && item.name) || '').trim();
+    if (!name) continue;
+    out.push({ name, sizeBytes: toSizeBytes(item.size) });
+  }
+  return out;
+}
+
+/** LM Studio /api/v0/models (or /v1/models) → [{ name, sizeBytes }]. */
+function readLmStudioModels(json) {
+  const list = Array.isArray(json && json.data) ? json.data : [];
+  const out = [];
+  for (const item of list) {
+    const name = String((item && item.id) || '').trim();
+    if (!name) continue;
+    const state = item.state || {};
+    out.push({ name, sizeBytes: toSizeBytes(item.sizeBytes != null ? item.sizeBytes : state.sizeBytes) });
+  }
+  return out;
+}
+
+/** The same model listed twice is one entry. */
+function dedupeModels(models) {
+  const seen = new Set();
+  const out = [];
+  for (const model of models) {
+    if (seen.has(model.name)) continue;
+    seen.add(model.name);
+    out.push(model);
+  }
+  return out;
+}
+
+ipcMain.handle('local-ai:detect', async (_e, opts = {}) => {
+  const asked = Number(opts.timeoutMs);
+  const timeoutMs = Number.isFinite(asked) && asked > 0
+    ? Math.min(30000, asked)
+    : LOCAL_AI_DEFAULTS.timeoutMs;
+  const ollamaBase = localBase(opts.ollamaUrl, LOCAL_AI_DEFAULTS.ollamaUrl);
+  const lmBase = localBase(opts.lmStudioUrl, LOCAL_AI_DEFAULTS.lmStudioUrl);
+
+  if (ollamaBase) {
+    const models = dedupeModels(readOllamaModels(await probeJson(`${ollamaBase}/api/tags`, timeoutMs)));
+    if (models.length) return { provider: 'ollama', baseUrl: `${ollamaBase}/v1`, models };
+  }
+  if (lmBase) {
+    let models = dedupeModels(readLmStudioModels(await probeJson(`${lmBase}/api/v0/models`, timeoutMs)));
+    if (!models.length) {
+      models = dedupeModels(readLmStudioModels(await probeJson(`${lmBase}/v1/models`, timeoutMs)));
+    }
+    if (models.length) return { provider: 'lmstudio', baseUrl: `${lmBase}/v1`, models };
+  }
+  return null;
+});
+
+/** The Ollama CLI on PATH, or null. Only a real executable — never a shell. */
+function findOllamaCli() {
+  const names = process.platform === 'win32' ? ['ollama.exe'] : ['ollama'];
+  const dirs = String(process.env.PATH || '').split(path.delimiter);
+  for (const dir of dirs) {
+    if (!dir) continue;
+    for (const name of names) {
+      const candidate = path.join(dir, name);
+      try {
+        if (fs.statSync(candidate).isFile()) return candidate;
+      } catch { /* not there */ }
+    }
+  }
+  return null;
+}
+
+ipcMain.handle('local-ai:pull', async (_e, opts = {}) => {
+  const model = String(opts.model || '').trim();
+  const command = `ollama pull ${model}`;
+  if (!model) return { ok: false, reason: 'no-model', error: 'No model name was given.', command: 'ollama pull <model>' };
+  // A plain model name only: the argument is passed as an argv entry, never
+  // as part of a shell string.
+  if (!/^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,127}$/.test(model)) {
+    return { ok: false, reason: 'bad-model', error: 'That is not a valid model name.', command };
+  }
+  const cli = findOllamaCli();
+  if (!cli) {
+    return {
+      ok: false,
+      reason: 'no-ollama-cli',
+      command,
+      error: 'The Ollama CLI is not on PATH — run the command below to fetch the model.',
+    };
+  }
+  const asked = Number(opts.timeoutMs);
+  const timeoutMs = Number.isFinite(asked) && asked > 0 ? Math.min(24 * 60 * 60 * 1000, asked) : LOCAL_AI_PULL_TIMEOUT;
+
+  return new Promise((resolve) => {
+    let output = '';
+    let timer = null;
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolve(result);
+    };
+    const append = (chunk) => {
+      if (output.length >= LOCAL_AI_PULL_OUTPUT_CAP) return;
+      output += chunk.toString().slice(0, LOCAL_AI_PULL_OUTPUT_CAP - output.length);
+    };
+
+    let child;
+    try {
+      // Exactly one model, one argument list, no shell.
+      child = spawn(cli, ['pull', model], { shell: false, windowsHide: true });
+    } catch (err) {
+      finish({
+        ok: false,
+        reason: 'no-ollama-cli',
+        command,
+        error: String(err && err.message ? err.message : err),
+      });
+      return;
+    }
+    if (child.stdout) child.stdout.on('data', append);
+    if (child.stderr) child.stderr.on('data', append);
+    timer = setTimeout(() => {
+      try { child.kill(); } catch { /* already gone */ }
+      finish({ ok: false, reason: 'timeout', error: 'The download did not finish in time.', command, output });
+    }, timeoutMs);
+    child.on('error', (err) => {
+      finish({
+        ok: false,
+        reason: 'no-ollama-cli',
+        command,
+        error: String(err && err.message ? err.message : err),
+        output,
+      });
+    });
+    child.on('close', (code) => {
+      if (code === 0) finish({ ok: true, output: output.trim(), command });
+      else finish({ ok: false, reason: 'pull-failed', error: `ollama pull exited with code ${code}.`, command, output, code });
+    });
+  });
 });
 
 // TTS proxy (Read Aloud). Unlike ai:chat this must return BINARY audio from

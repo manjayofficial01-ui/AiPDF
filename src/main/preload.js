@@ -51,6 +51,12 @@ contextBridge.exposeInMainWorld('api', {
   // TTS (Read Aloud) providers — same proxy rules as ai:chat, but binary-safe.
   ttsRequest: (opts) => ipcRenderer.invoke('tts:request', opts),
 
+  // Local model discovery: the renderer cannot fetch http://localhost itself
+  // (the page CSP blocks it), so the probe and the model download run in the
+  // main process and come back over IPC.
+  detectLocalAi: (opts) => ipcRenderer.invoke('local-ai:detect', opts),
+  pullLocalAiModel: (opts) => ipcRenderer.invoke('local-ai:pull', opts),
+
   on: (channel, handler) => {
     const allowed = [
       'menu:action',

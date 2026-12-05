@@ -10,6 +10,7 @@ import { settings, saveSettings, DEFAULT_SETTINGS } from './store.js';
 import { el } from './util.js';
 import { showModal, confirmDialog } from './dialog.js';
 import { svgIcon } from './icons.js';
+import { fuzzyScore } from './fuzzy.js';
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -546,6 +547,9 @@ export async function openSettingsDialog(hooks = {}) {
     call,
     close: (v) => { if (closeFn) closeFn(v); },
     reset: () => {
+      // Every rendered section is a snapshot of the values it was built from,
+      // so a reset invalidates that cache before anything is rebuilt.
+      invalidate();
       // Prefer the host hook (it re-applies everything); fall back to a local
       // restore of DEFAULT_SETTINGS when the hook is not supplied.
       if (typeof H.resetAll === 'function') {
@@ -579,31 +583,287 @@ export async function openSettingsDialog(hooks = {}) {
     { id: 'advanced', label: 'Advanced', icon: 'info', build: buildAdvanced },
   ];
 
+  /* ── Rendered-section cache ───────────────────────────────────────────────
+     Each section is built once and kept. The dialog used to rebuild a section
+     every time it was opened, which made a cross-section search impossible:
+     a label only existed in the DOM while its own tab was on screen. Building
+     once means the search index and the visible pane are the same nodes, so
+     there is never a second, stale copy of a control behind the one on screen. */
+
+  const sectionNodes = new Map();
+  let searchIndex = [];
+  let query = '';
+  let hits = [];
+  let currentSection = SECTIONS[0].id;
+
+  function invalidate() {
+    sectionNodes.clear();
+    searchIndex = [];
+    hits = [];
+  }
+
+  /** Build (once) and return the DOM of one section. */
+  function sectionNode(section) {
+    if (sectionNodes.has(section.id)) return sectionNodes.get(section.id);
+    let node = null;
+    try {
+      node = section.build(W);
+    } catch (e) {
+      console.error(`settings section "${section.id}" failed to render:`, e);
+      node = null;
+    }
+    if (!node) node = el('div', { class: 'set-hint', text: 'This section could not be displayed.' });
+    sectionNodes.set(section.id, node);
+    return node;
+  }
+
+  /**
+   * Every labelled row of every section, read from the rendered DOM.
+   *
+   * Reading the DOM — rather than keeping a hand-written list beside it — is
+   * what keeps the index true: a label edited in a build*() function is
+   * searchable the moment it changes, and a setting cannot drift out of the
+   * index the way a duplicated list always does.
+   */
+  function buildSearchIndex() {
+    if (searchIndex.length) return searchIndex;
+    searchIndex = [];
+    for (const section of SECTIONS) {
+      const node = sectionNode(section);
+      const rows = node.querySelectorAll('.set-row');
+      for (const row of rows) {
+        const labelEl = row.querySelector('.set-label');
+        const label = labelEl ? labelEl.textContent.trim() : '';
+        if (!label) continue;
+        const hintEl = row.querySelector('.set-hint');
+        const hint = hintEl ? hintEl.textContent.trim() : '';
+        const ctl = row.querySelector('.set-ctl');
+        const ctlText = ctl ? ctl.textContent.replace(/\s+/g, ' ').trim() : '';
+        searchIndex.push({
+          section,
+          sectionId: section.id,
+          row,
+          label,
+          hint,
+          /* The secondary text: the section name, the row's own hint and the
+             control's own words ("Tesseract (local, default)"). */
+          hay: `${section.label} ${hint} ${ctlText}`.replace(/\s+/g, ' ').trim(),
+        });
+      }
+    }
+    return searchIndex;
+  }
+
+  /** Rank every setting against the query — the same bands the command palette uses. */
+  function searchRows(q) {
+    const needle = String(q || '').trim().toLowerCase();
+    if (!needle) return [];
+    const found = [];
+    for (const entry of buildSearchIndex()) {
+      const s = fuzzyScore(needle, entry.label, entry.hay);
+      if (!s) continue;
+      /* The weakest band — the query's letters scattered anywhere in the row's
+         secondary text — is noise once the query is longer than three
+         characters: "tesseract" would otherwise offer "Colour presets"
+         because the word happens to contain those letters in order. It stays
+         for short queries, where it is how "th" finds the rows that merely
+         mention a word. */
+      if (s < 10000 && needle.length > 3) continue;
+      found.push({ entry, s });
+    }
+    found.sort((a, b) => b.s - a.s);
+    return found;
+  }
+
   const nav = el('div', { class: 'settings-nav' });
   const pane = el('div', { class: 'settings-pane' });
   const shell = el('div', { class: 'settings-shell' }, [nav, pane]);
   const buttons = [];
 
-  const show = (id) => {
-    const section = SECTIONS.find((s) => s.id === id) || SECTIONS[0];
-    buttons.forEach((b) => b.classList.toggle('active', b.dataset.section === section.id));
+  const searchInput = el('input', {
+    class: 'set-search-input',
+    type: 'search',
+    placeholder: 'Search settings…',
+    'aria-label': 'Search settings',
+    autocomplete: 'off',
+    spellcheck: 'false',
+  });
+  const searchCount = el('span', { class: 'set-search-count', role: 'status', 'aria-live': 'polite' });
+  const searchBox = el('div', { class: 'set-search' }, [
+    el('span', { class: 'set-search-ico', html: svgIcon('search', 14) }),
+    searchInput,
+    searchCount,
+  ]);
+
+  /** Show one section, optionally filtered down to the rows that match. */
+  function renderSection(section, opts = {}) {
+    const filtered = !!opts.filter && !!query.trim();
+    const node = sectionNode(section);
+    /* Rows that do not match are hidden, never removed: the control stays the
+       same live node, so its value survives the round trip. */
+    const matched = filtered
+      ? new Set(hits.filter((h) => h.entry.sectionId === section.id).map((h) => h.entry.row))
+      : null;
+    for (const entry of searchIndex) {
+      if (entry.sectionId !== section.id) continue;
+      entry.row.hidden = filtered && !matched.has(entry.row);
+      entry.row.classList.remove('is-hit');
+    }
     pane.textContent = '';
-    try {
-      const content = section.build(W);
-      if (content) pane.appendChild(content);
-    } catch (e) {
-      console.error(`settings section "${section.id}" failed to render:`, e);
-      pane.appendChild(el('div', { class: 'set-hint', text: 'This section could not be displayed.' }));
+    if (filtered) {
+      const back = el('button', { class: 'set-back', type: 'button', text: '‹ All matches' });
+      back.onclick = () => renderResults();
+      pane.appendChild(back);
+    }
+    pane.appendChild(node);
+    if (opts.hit) {
+      const entry = searchIndex.find((e) => e.sectionId === section.id && e.label === opts.hit);
+      if (entry) {
+        entry.row.classList.add('is-hit');
+        entry.row.scrollIntoView({ block: 'nearest' });
+      }
+    }
+    currentSection = section.id;
+    buttons.forEach((b) => b.classList.toggle('active', b.dataset.section === section.id));
+  }
+
+  /** The results list: every matching setting, grouped by section. */
+  function renderResults() {
+    hits = searchRows(query);
+    pane.textContent = '';
+    if (!hits.length) {
+      pane.appendChild(el('div', { class: 'set-hint', text: `No setting matches “${query.trim()}”.` }));
+      updateNav();
+      updateCount();
+      return;
+    }
+    const groups = new Map();
+    for (const hit of hits) {
+      if (!groups.has(hit.entry.sectionId)) {
+        groups.set(hit.entry.sectionId, { label: hit.entry.section.label, hits: [] });
+      }
+      groups.get(hit.entry.sectionId).hits.push(hit);
+    }
+    /* Sections are ordered by their strongest hit, so the setting the user
+       meant sits at the top instead of under a group header further down. */
+    const ordered = [...groups.values()].sort(
+      (a, b) => Math.max(...b.hits.map((h) => h.s)) - Math.max(...a.hits.map((h) => h.s)));
+    const list = el('div', { class: 'set-results' });
+    for (const g of ordered) {
+      list.appendChild(el('div', { class: 'set-results-sec', text: g.label }));
+      for (const hit of g.hits) {
+        const btn = el('button', { class: 'set-result', type: 'button' }, [
+          el('span', { class: 'set-result-label', text: hit.entry.label }),
+          hit.entry.hint ? el('span', { class: 'set-result-hint', text: hit.entry.hint }) : null,
+        ]);
+        btn.onclick = () => {
+          renderSection(hit.entry.section, { filter: true, hit: hit.entry.label });
+          updateNav();
+        };
+        list.appendChild(btn);
+      }
+    }
+    pane.appendChild(list);
+    updateNav();
+    updateCount();
+  }
+
+  function updateCount() {
+    const n = hits.length;
+    searchCount.textContent = !query.trim()
+      ? ''
+      : n ? `${n} match${n === 1 ? '' : 'es'}` : 'No matches';
+  }
+
+  /** While searching, the rail keeps only the sections that still match. */
+  function updateNav() {
+    const searching = !!query.trim();
+    const counts = new Map();
+    if (searching) {
+      for (const hit of hits) counts.set(hit.entry.sectionId, (counts.get(hit.entry.sectionId) || 0) + 1);
+    }
+    for (const b of buttons) {
+      const n = counts.get(b.dataset.section) || 0;
+      b.hidden = searching && n === 0;
+      const badge = b.querySelector('.settings-nav-count');
+      if (badge) {
+        badge.textContent = n ? String(n) : '';
+        badge.hidden = !n;
+      }
+    }
+  }
+
+  function applyQuery(value) {
+    query = String(value == null ? '' : value);
+    searchInput.value = query;
+    if (query.trim()) {
+      renderResults();
+      return;
+    }
+    hits = [];
+    const section = SECTIONS.find((s) => s.id === currentSection) || SECTIONS[0];
+    renderSection(section);
+    updateNav();
+    updateCount();
+  }
+
+  searchInput.oninput = () => applyQuery(searchInput.value);
+
+  /* Arrow keys walk the result list; Enter opens the top match. */
+  const moveResult = (delta) => {
+    const results = [...pane.querySelectorAll('.set-result')];
+    if (!results.length) return;
+    const i = results.indexOf(document.activeElement);
+    const next = delta > 0
+      ? Math.min(results.length - 1, i < 0 ? 0 : i + 1)
+      : Math.max(0, i <= 0 ? 0 : i - 1);
+    results[next].focus();
+  };
+  searchInput.onkeydown = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!pane.querySelector('.set-result')) return;
+      e.preventDefault();
+      moveResult(e.key === 'ArrowDown' ? 1 : -1);
+    } else if (e.key === 'Enter') {
+      const first = pane.querySelector('.set-result');
+      if (!first) return;
+      e.preventDefault();
+      first.click();
     }
   };
+  pane.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    if (!pane.querySelector('.set-result')) return;
+    e.preventDefault();
+    moveResult(e.key === 'ArrowDown' ? 1 : -1);
+  });
+
+  /* Escape clears the search instead of closing the dialog. The modal's own
+     Escape handler sits on `document` in the capture phase, so this listener
+     has to sit on `window`: the capture phase runs window → document → … →
+     target, and stopping the event at the window keeps the dialog open. */
+  const onWindowKey = (e) => {
+    if (e.key !== 'Escape') return;
+    if (document.activeElement !== searchInput) return;
+    if (!query.trim()) return;          // nothing left to clear — close instead
+    e.stopPropagation();
+    e.preventDefault();
+    applyQuery('');
+  };
+  window.addEventListener('keydown', onWindowKey, true);
 
   SECTIONS.forEach((section) => {
     const btn = el('button', { class: 'settings-nav-btn', type: 'button' }, [
       el('span', { class: 'settings-nav-ico', html: svgIcon(section.icon, 15) }),
       el('span', { class: 'settings-nav-label', text: section.label }),
+      el('span', { class: 'settings-nav-count', hidden: true }),
     ]);
     btn.dataset.section = section.id;
-    btn.onclick = () => show(section.id);
+    btn.onclick = () => {
+      if (query.trim()) renderSection(section, { filter: true });
+      else renderSection(section);
+      updateNav();
+    };
     buttons.push(btn);
     nav.appendChild(btn);
   });
@@ -615,14 +875,19 @@ export async function openSettingsDialog(hooks = {}) {
       width: 'wide',
       body: (b, api) => {
         closeFn = api.close;
+        /* The search field is the first focusable element of the dialog, so
+           every preference is two keystrokes away — no hunting through tabs. */
+        b.appendChild(searchBox);
         b.appendChild(shell);
-        show(SECTIONS[0].id);
+        renderSection(SECTIONS[0]);
       },
       buttons: [{ label: 'Done', value: true, kind: 'primary', default: true }],
     });
   } catch (e) {
     console.error('settings dialog failed:', e);
     return false;
+  } finally {
+    window.removeEventListener('keydown', onWindowKey, true);
   }
   return result === true;
 }

@@ -220,7 +220,7 @@ const smallText = await ev(`(function(){
   return { ratio: +window.__uxv.ratio(fg.slice(0,3), bg).toFixed(2), size: getComputedStyle(el).fontSize, color: getComputedStyle(el).color };
 })()`);
 console.log('RTITLE ' + JSON.stringify(smallText));
-check('9px ribbon group title >= 4.5:1', !!smallText && smallText.ratio >= 4.5, JSON.stringify(smallText));
+check('ribbon group title >= 4.5:1', !!smallText && smallText.ratio >= 4.5, JSON.stringify(smallText));
 
 /* ── 4. Dark mode: thumbnail badge ink + skin cascade ───────────────────── */
 await ev(`document.getElementById('btnTheme').click()`);

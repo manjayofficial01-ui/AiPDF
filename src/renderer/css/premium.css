@@ -438,7 +438,7 @@ body { font-feature-settings: "cv11" 1, "ss01" 1; }
 }
 .brand-name { font-size: 13px; font-weight: 680; letter-spacing: -.35px; }
 .brand-ver {
-  font-size: 9.5px; padding: 2px 7px; letter-spacing: .35px;
+  font-size: 10.5px; padding: 2px 7px; letter-spacing: .35px;
   background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-ink);
 }
 .tb-tabs { padding-bottom: 0; align-items: flex-end; }
@@ -461,7 +461,7 @@ body { font-feature-settings: "cv11" 1, "ss01" 1; }
 .tab-add:hover { background: var(--accent-soft); color: var(--accent-ink); }
 
 .chip, #aiChip {
-  height: 23px; padding: 0 10px; gap: 6px;
+  height: 24px; padding: 0 10px; gap: 6px;
   font-size: 10.5px; font-weight: 650; letter-spacing: .1px;
   border-radius: 999px;
   background: var(--accent-soft); border: 1px solid var(--accent-line); color: var(--accent-ink);
@@ -545,6 +545,19 @@ body { font-feature-settings: "cv11" 1, "ss01" 1; }
 .tab .t-close { width: 24px; height: 24px; position: relative; opacity: .75; }
 .tab .t-close::after { content: ''; position: absolute; inset: -4px; border-radius: inherit; }
 
+/* ── 4d. Pointer targets (WCAG 2.2 AA, 2.5.8 Target Size (Minimum)) ───────
+   Every interactive control has to be reachable with a pointer target of at
+   least 24x24 CSS px. Where the painted box is smaller than that — the ruler
+   unit chips, the context panel's section headers, the status-bar tool pair
+   and the two status-bar chips — the POINTER box is grown with an out-of-flow
+   pseudo-element instead of the painted box, so the chrome geometry the CDP
+   suites assert (status bar height, panel widths) stays exactly as it was. */
+.ruler-chip, .prop-title, .st-local, .st-theme, .tool-pair button { position: relative; }
+.ruler-chip::after, .prop-title::after, .st-local::after, .st-theme::after,
+.tool-pair button::after {
+  content: ''; position: absolute; inset: -5px -3px; border-radius: inherit;
+}
+
 .findbar {
   border: 1px solid var(--border-strong); border-radius: 8px;
   background: var(--surface-sunken);
@@ -574,7 +587,7 @@ body { font-feature-settings: "cv11" 1, "ss01" 1; }
 }
 .rgroup:first-child { padding-left: 2px; }
 .rtitle {
-  font-size: 9px; letter-spacing: .85px; font-weight: 700;
+  font-size: 10.5px; letter-spacing: .85px; font-weight: 700;
   color: var(--text-4); text-transform: uppercase;
   margin-bottom: 1px;
 }
@@ -656,7 +669,7 @@ body.density-compact .rgroup { padding: 0 8px; }
   background: var(--surface);
   padding: 0 10px 0 14px;
 }
-.side-title, #ctxTitle { font-size: 10px; letter-spacing: .9px; font-weight: 700; color: var(--text-3); }
+.side-title, #ctxTitle { font-size: 10.5px; letter-spacing: .9px; font-weight: 700; color: var(--text-3); }
 .side-tools { padding: 9px 10px; gap: 5px; }
 .side-body { padding: 10px; }
 .mini-btn {

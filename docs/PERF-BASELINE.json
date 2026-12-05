@@ -1,0 +1,137 @@
+{
+  "meta": {
+    "when": "2026-12-05T09:54:24.993Z",
+    "platform": "win32 x64",
+    "node": "v25.8.1",
+    "electron": "electron.exe",
+    "fixture": {
+      "pages": 300,
+      "bytes": 519493
+    }
+  },
+  "cold": [
+    {
+      "label": "cold-1",
+      "bootedMs": 2652,
+      "firstFrameMs": 2669,
+      "cdpReadyMs": 553,
+      "raf": "rafOK",
+      "docOpen": null,
+      "workingSetMb": 356.5,
+      "electronProcs": 4
+    },
+    {
+      "label": "cold-2",
+      "bootedMs": 1517,
+      "firstFrameMs": 1529,
+      "cdpReadyMs": 451,
+      "raf": "rafOK",
+      "docOpen": null,
+      "workingSetMb": 358.1,
+      "electronProcs": 4
+    },
+    {
+      "label": "cold-3",
+      "bootedMs": 1437,
+      "firstFrameMs": 1447,
+      "cdpReadyMs": 460,
+      "raf": "rafOK",
+      "docOpen": null,
+      "workingSetMb": 359.9,
+      "electronProcs": 4
+    }
+  ],
+  "warm": [
+    {
+      "label": "warm-1",
+      "bootedMs": 1652,
+      "firstFrameMs": 1660,
+      "cdpReadyMs": 526,
+      "raf": "rafOK",
+      "docOpen": null,
+      "workingSetMb": 357.3,
+      "electronProcs": 4
+    },
+    {
+      "label": "warm-2",
+      "bootedMs": 1574,
+      "firstFrameMs": 1611,
+      "cdpReadyMs": 453,
+      "raf": "rafOK",
+      "docOpen": null,
+      "workingSetMb": 347.4,
+      "electronProcs": 4
+    },
+    {
+      "label": "warm-3",
+      "bootedMs": 1583,
+      "firstFrameMs": 1614,
+      "cdpReadyMs": 467,
+      "raf": "rafOK",
+      "docOpen": null,
+      "workingSetMb": 347.5,
+      "electronProcs": 4
+    }
+  ],
+  "large": [
+    {
+      "label": "large-1",
+      "bootedMs": 1550,
+      "firstFrameMs": 1556,
+      "cdpReadyMs": 467,
+      "raf": "rafOK",
+      "docOpen": {
+        "pages": 300,
+        "name": "aipdf-perf-300p.pdf",
+        "painted": true,
+        "ms": 6,
+        "inkPixels": 11609,
+        "canvas": [
+          1317,
+          1864
+        ]
+      },
+      "workingSetMb": 493,
+      "electronProcs": 4
+    },
+    {
+      "label": "large-2",
+      "bootedMs": 1563,
+      "firstFrameMs": 1567,
+      "cdpReadyMs": 474,
+      "raf": "rafOK",
+      "docOpen": {
+        "pages": 300,
+        "name": "aipdf-perf-300p.pdf",
+        "painted": true,
+        "ms": 5,
+        "inkPixels": 11609,
+        "canvas": [
+          1317,
+          1864
+        ]
+      },
+      "workingSetMb": 491.6,
+      "electronProcs": 4
+    }
+  ],
+  "summary": {
+    "coldBootMsMedian": 1517,
+    "coldFrameMsMedian": 1529,
+    "warmBootMsMedian": 1583,
+    "warmFrameMsMedian": 1614,
+    "idleWorkingSetMbMedian": 356.9,
+    "largeDocOpenMs": [
+      1550,
+      1563
+    ],
+    "largeDocPages": [
+      300,
+      300
+    ],
+    "largeDocWorkingSetMb": [
+      493,
+      491.6
+    ]
+  }
+}

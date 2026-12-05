@@ -148,27 +148,104 @@ async function getWorker(langs, onProgress) {
 const SCANNED_THRESHOLD = 8;
 
 /**
+ * How much drawing a page must carry before it stops counting as empty.
+ * A blank page paints nothing at all; a page whose text was flattened into
+ * curves paints hundreds of glyph outlines — and OCR is exactly what that
+ * page needs.
+ */
+const BLANK_PATH_POINTS = 12;
+
+/**
+ * Does this page paint anything at all?
+ *
+ * A page with no selectable text is not automatically a scan: it may be
+ * genuinely empty (nothing to recognise), an image that OCR can read, or
+ * flattened text drawn as curves that OCR can also read. Only the first case
+ * should be excluded from the scanned pages we offer to recognise.
+ */
+async function pageVisualContent(doc, i, OPS) {
+  try {
+    const page = await doc.pdf.getPage(i + 1);
+    const list = await page.getOperatorList();
+    const fns = list?.fnArray || [];
+    const args = list?.argsArray || [];
+    const PAINT = new Set([
+      OPS.fill, OPS.stroke, OPS.eoFill, OPS.eoStroke, OPS.fillStroke, OPS.closeFillAndStroke,
+      OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject,
+      OPS.paintImageXObjectRepeat, OPS.paintColorMaskXObject,
+    ].filter((v) => typeof v === 'number'));
+    let image = false;
+    let pathPoints = 0;
+    let painted = false;
+    for (let k = 0; k < fns.length; k++) {
+      const fn = fns[k];
+      if (PAINT.has(fn)) painted = true;
+      if (fn === OPS.paintImageXObject || fn === OPS.paintInlineImageXObject || fn === OPS.paintImageMaskXObject
+        || fn === OPS.paintImageXObjectRepeat) {
+        image = true;
+      } else if (fn === OPS.constructPath) {
+        const cmds = args[k]?.[0];
+        if (Array.isArray(cmds)) pathPoints += cmds.length;
+      }
+    }
+    return { image, pathPoints, painted };
+  } catch {
+    // If the page cannot be inspected, treat it as having content: offering
+    // OCR is the safe mistake, mislabelling it empty is not.
+    return { image: true, pathPoints: BLANK_PATH_POINTS, painted: true };
+  }
+}
+
+/**
  * Flag pages that have (almost) no selectable text — the flattened-page
  * detection used by the competitors before offering OCR.
+ *
+ * Genuinely empty pages are tracked separately (doc.blankPages): telling a
+ * reader to "Run OCR" on a page with nothing on it is exactly the
+ * mislabelling the Anna review flagged.
  */
 export async function detectScannedPages(doc, onProgress) {
-  const { getTextContent } = await import('./viewer.js');
+  const { getTextContent, pdfjs } = await import('./viewer.js');
   const scanned = new Set();
+  const blank = new Set();
   for (let i = 0; i < doc.numPages; i++) {
+    let len = 0;
     try {
       const tc = await getTextContent(i);
-      const len = tc ? tc.items.reduce((n, it) => n + (it.str || '').trim().length, 0) : 0;
-      if (len < SCANNED_THRESHOLD) scanned.add(i);
-    } catch { scanned.add(i); }
+      len = tc ? tc.items.reduce((n, it) => n + (it.str || '').trim().length, 0) : 0;
+    } catch {
+      len = 0;
+    }
+    if (len < SCANNED_THRESHOLD) {
+      if (len === 0) {
+        const { image, pathPoints, painted } = await pageVisualContent(doc, i, pdfjs.OPS);
+        // Nothing painted at all → the page is empty. Anything that paints —
+        // an image, a flattened glyph, a drawn shape — stays an OCR candidate.
+        if (!image && !painted && pathPoints < BLANK_PATH_POINTS) blank.add(i);
+        else scanned.add(i);
+      } else {
+        scanned.add(i);
+      }
+    }
     if (onProgress && i % 10 === 0) onProgress(i + 1, doc.numPages);
   }
   doc.scanned = scanned;
+  doc.blankPages = blank;
   doc.ocr = doc.ocr || {};
   return scanned;
 }
 
 export function isScanned(doc, i) {
   if (doc.scanned) return doc.scanned.has(i);
+  return false;
+}
+
+/**
+ * True when the page carries no text, no image and no meaningful drawing —
+ * there is nothing on it for OCR to recognise.
+ */
+export function isBlank(doc, i) {
+  if (doc.blankPages) return doc.blankPages.has(i);
   return false;
 }
 

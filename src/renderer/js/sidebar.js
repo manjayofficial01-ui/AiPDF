@@ -9,7 +9,7 @@ import { confirmDialog, showModal, promptDialog } from './dialog.js';
 import { goToMatch } from './search.js';
 import { addLayer, renameLayer, deleteLayer, setActiveLayer, setLayerVisible, uniqueLayerName, loadDocLayers, cfgGidByName } from './layers.js';
 import { deletePages, rotatePages, extractPages, insertBlankAt, insertFromPdfAt, reorderPages } from './pages.js';
-import { OCR_LANGS, OCR_ENGINES, ocrPage, isScanned, resolveOcrEngine, ocrEngineLabel } from './ocr.js';
+import { OCR_LANGS, OCR_ENGINES, ocrPage, isScanned, isBlank, resolveOcrEngine, ocrEngineLabel } from './ocr.js';
 import { extractFontInfo, pickFontFile, registerCustomFont, setActiveNewTextFont, newTextFont, userFontRecords, removeUserFont, addSystemFont, listSystemFonts } from './fonts.js';
 import { openAIDock, ask } from './ai.js';
 import { rerenderAllPages } from './viewer.js';
@@ -157,6 +157,7 @@ function renderThumbs() {
     t.appendChild(el('span', { class: 'pnum', text: String(i + 1) }));
     t.appendChild(el('span', { class: 'tcheck', text: '✓' }));
     if (isScanned(doc, i)) t.appendChild(el('span', { class: 'scanbadge', title: 'No selectable text — likely scanned/flattened. Run OCR.', text: 'OCR' }));
+    else if (isBlank(doc, i)) t.appendChild(el('span', { class: 'blankbadge', title: 'This page is empty — no text, no image, nothing for OCR to recognise.', text: 'Empty' }));
     if (doc.ocr && doc.ocr[i]) t.appendChild(el('span', { class: 'ocrdone', title: 'OCR text available', text: 'Aa' }));
     if (selectedPages.has(i)) t.classList.add('sel');
     if (i === (doc.currentPage ?? 0)) t.classList.add('cur');

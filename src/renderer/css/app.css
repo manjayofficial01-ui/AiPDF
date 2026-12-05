@@ -703,7 +703,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible,
 }
 .tab .t-close {
   --ctl-h: var(--ctl-micro);
-  width: var(--ctl-micro); height: var(--ctl-micro);
+  /* 24px, not the 16px micro size: the painted box has to reach the
+     24x24 minimum pointer target (WCAG 2.2 AA, 2.5.8) on its own, and the
+     ::after expansion then carries it to 32x32. */
+  width: 24px; height: 24px;
   padding: 0; border-radius: var(--radius-xs);
   display: grid; place-items: center; flex: none;
   opacity: .6; color: var(--text-2);
@@ -875,6 +878,13 @@ input:focus-visible, select:focus-visible, textarea:focus-visible,
   padding: 0 var(--space-25); gap: var(--space-1);
   border-right: 1px solid var(--border);
   min-width: 0;
+  /* A group must never be squeezed below the width its own buttons need.
+     Shrinking let the buttons spill out of the group and land on top of the
+     next group's labels — "Add link" over "Highlight" on the Home tab, and
+     100 px of spill on the Comment tab. The ribbon already knows how to
+     handle a tab that is wider than the window: it scrolls, fades at the
+     right edge and offers an "all commands" button. */
+  flex: 0 0 auto;
 }
 .rgroup:last-of-type { border-right: 0; }
 .rtitle {
@@ -1072,7 +1082,7 @@ select.field-sm { width: auto; min-width: 72px; }
   font-size: var(--text-xs); line-height: 1;
 }
 .thumb.sel .tcheck { display: grid; }
-.thumb .scanbadge, .thumb .ocrdone {
+.thumb .scanbadge, .thumb .ocrdone, .thumb .blankbadge {
   position: absolute;
   font-size: var(--text-xs); font-weight: var(--weight-semibold);
   padding: 0 var(--space-1);
@@ -1085,6 +1095,14 @@ select.field-sm { width: auto; min-width: 72px; }
 }
 .thumb .scanbadge { right: var(--space-05); bottom: var(--space-05); background: var(--warn-solid); }
 .thumb .ocrdone { left: var(--space-05); top: var(--space-05); background: var(--ok-solid); }
+/* An empty page is not a scan: the badge says what is actually true rather
+   than offering OCR for a page with nothing on it. */
+.thumb .blankbadge {
+  right: var(--space-05); bottom: var(--space-05);
+  background: var(--surface-sunken); color: var(--text-2);
+  border: 1px solid var(--border);
+  font-weight: var(--weight-medium);
+}
 .thumb.drop-above { box-shadow: 0 -3px 0 0 var(--accent), var(--elev-1); }
 .thumb.drop-below { box-shadow: 0 3px 0 0 var(--accent), var(--elev-1); }
 
@@ -3451,6 +3469,81 @@ body.density-compact .rbtn.large .rlabel { font-size: 10px; max-width: 58px; }
   color: var(--text-1);
   white-space: nowrap;
 }
+
+/* ── Settings search ────────────────────────────────────────────────────────
+   The search field is the first focusable element of the dialog, so every
+   preference is two keystrokes away instead of a hunt through ten tabs. */
+.set-search {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.set-search-input { flex: 1; min-width: 0; }
+.set-search-ico { display: grid; place-items: center; color: var(--text-3); flex: none; }
+.set-search-ico svg { width: 14px; height: 14px; }
+.set-search-count {
+  flex: none;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  min-width: 76px;
+  text-align: right;
+}
+.settings-nav-count {
+  margin-left: auto;
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+/* `hidden` has to be re-asserted here: both of these set their own `display`,
+   which would otherwise beat the user-agent rule for [hidden]. */
+.settings-nav button[hidden] { display: none; }
+.set-row[hidden] { display: none; }
+.set-results { display: flex; flex-direction: column; }
+.set-results-sec {
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: .6px;
+  color: var(--text-3);
+  font-weight: var(--weight-semibold);
+  padding: var(--space-3) 0 var(--space-1);
+  border-bottom: 1px solid var(--border);
+}
+.set-result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  padding: var(--space-15) var(--space-2);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-1);
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
+.set-result:hover { background: var(--tool-hover); }
+.set-result:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.set-result-label { font-size: var(--text-sm); }
+.set-result-hint { font-size: var(--text-xs); color: var(--text-3); }
+.set-row.is-hit { background: var(--accent-soft); border-radius: var(--radius-sm); }
+.set-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  align-self: flex-start;
+  margin-bottom: var(--space-2);
+  padding: var(--space-05) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent-ink);
+  font-size: var(--text-xs);
+  font-family: var(--font-sans);
+  cursor: pointer;
+}
+.set-back:hover { background: var(--tool-hover); }
 
 /* ── Command palette extras ──────────────────────────────────────────────── */
 .pitem .plk { color: var(--text-4); }

@@ -49,6 +49,7 @@ import { showModal, confirmDialog, alertDialog, promptDialog, formRow, contextMe
 import { showAboutDialog, showLicenseDialog } from './legal.js';
 import { makePdfThumb, forgetPdfThumb } from './thumbnails.js';
 import { openSettingsDialog } from './settings.js';
+import { fuzzyScore } from './fuzzy.js';
 // Document Assurance + local version timeline + premium visual state. These
 // only reach back into app.js through dynamic imports inside action handlers,
 // so there is no module-evaluation cycle.
@@ -5378,49 +5379,9 @@ function paletteCommands(includeTools) {
   return out;
 }
 
-/** Score a scattered-character match. Higher is better; 0 means no match. */
-function subsequenceScore(query, text) {
-  let ti = 0, score = 0, streak = 0;
-  for (const ch of query) {
-    const f = text.indexOf(ch, ti);
-    if (f < 0) return 0;
-    streak = f === ti ? streak + 1 : 0;
-    score += 12 - Math.min(10, f - ti) + streak * 6;
-    ti = f + 1;
-  }
-  return score;
-}
-
-/**
- * Rank a palette entry against a query. 0 means "no match".
- *
- * The bands matter more than the numbers: a name that CONTAINS the query must
- * always beat one that merely contains its letters scattered across a longer
- * word. Scoring them in the same band is what let "Compare with another PDF"
- * outrank "Sticky note" when you typed "note".
- *
- *   exact name            → strongest
- *   name starts with it
- *   name contains it
- *   group name contains it
- *   scattered characters in the name
- *   scattered characters across name + group   → weakest
- */
-function fuzzyScore(query, label, group) {
-  if (!query) return 1;
-  const l = String(label || '').toLowerCase();
-  const g = String(group || '').toLowerCase();
-  if (l === query) return 100000;
-  let i = l.indexOf(query);
-  if (i === 0) return 90000;
-  if (i > 0) return 70000 - i;
-  i = g.indexOf(query);
-  if (i >= 0) return 30000 - i;
-  const s = subsequenceScore(query, l);
-  if (s > 0) return 10000 + s;
-  const s2 = subsequenceScore(query, `${g} ${l}`);
-  return s2 > 0 ? 1000 + s2 : 0;
-}
+/** Score a scattered-character match lives in fuzzy.js — the settings search
+ *  ranks its results with the same bands, so both lists agree on what the
+ *  user meant. */
 
 function commandPalette() {
   const root = document.getElementById('overlayRoot');

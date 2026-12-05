@@ -26,6 +26,17 @@ export async function reloadDocFromBytes(doc, bytes, message = null) {
   doc.bytes = bytes;
   doc.pdf = pdf;
   doc.numPages = pdf.numPages;
+  // The status bar reads "Page N / numPages" from doc.currentPage, and the
+  // Document information dialog reads the same doc.numPages. After a
+  // structural change the two could disagree: deleting the page you were
+  // looking at left the status bar claiming "Page 5 / 4" while the document
+  // really had four pages. Clamping keeps the two surfaces in agreement and
+  // keeps the viewport inside the document.
+  if (typeof doc.currentPage === 'number') {
+    const before = doc.currentPage;
+    doc.currentPage = Math.max(0, Math.min(doc.currentPage, pdf.numPages - 1));
+    if (before !== doc.currentPage) doc.currentPageClamped = true;
+  }
   doc.pageOps = null;
   doc.textEdits = [];
   doc.stamps = [];
@@ -57,6 +68,19 @@ export async function reloadDocFromBytes(doc, bytes, message = null) {
   applyLayoutToDom();
   relayout(true);
   renderVisible();
+  // Only when the current page was clamped (the page you were on was the one
+  // that went away) is the viewport moved — otherwise a structural change
+  // would yank the reader to the top of the document. The scroll is deferred
+  // by two frames because the page elements are rebuilt by the reload: a
+  // scroll issued before the new layout has settled is recomputed by the
+  // scroll listener and lands the reader back on page 1.
+  if (doc.currentPageClamped) {
+    doc.currentPageClamped = false;
+    const target = doc.currentPage || 0;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      try { scrollToPage(target); } catch { /* the page may not be laid out yet */ }
+    }));
+  }
   for (let i = 0; i < pdf.numPages; i++) renderFormFields(i);
   doc.history = [];
   doc.hIndex = -1;

@@ -26,6 +26,24 @@ import { launchElectron, freePort } from './lib/electron-harness.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+/* ── Optional evidence capture ───────────────────────────────────────────────
+ * When AIPDF_REPRO_OUT_DIR is set, the harness also copies its artefacts into
+ * that directory — samples/ the pristine source, results/ the saved file,
+ * screenshots/ the edited page as the app renders it — so an evidence package
+ * can be assembled without a second run. With the variable unset none of this
+ * runs and the 12-check output is byte-identical.
+ */
+const OUT_DIR = process.env.AIPDF_REPRO_OUT_DIR || '';
+
+function copyOut(src, ...parts) {
+  if (!OUT_DIR) return null;
+  const dest = path.join(OUT_DIR, ...parts);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.copyFileSync(src, dest);
+  console.log(`evidence: ${parts.join('/')}`);
+  return dest;
+}
+
 /* ── The reviewer-style synthetic two-page fixture ────────────────────────── */
 
 async function makeFixture(p) {
@@ -115,7 +133,73 @@ async function boot(fixture) {
     }));
   const ev = async (expression) =>
     unwrap(await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }));
-  return { child, call, ev, PROFILE };
+  return { child, call, ev, send, PROFILE };
+}
+
+/* ── Screenshot capture (evidence runs only) ───────────────────────────────── */
+
+const writeShot = (file, buf) => {
+  if (!buf) return false;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, buf);
+  console.log(`evidence: ${path.relative(OUT_DIR, file).split(path.sep).join('/')}`);
+  return true;
+};
+
+/** PNG of the edited page as the app renders it, clipped to what is on screen. */
+async function capturePageShot(send, call, pageIndex) {
+  /* Bring the page to the top of the canvas viewport. scrollIntoView alone is
+   * not enough: the pages live in an inner scroller (#canvasWrap), so the
+   * scroll offset is set directly and the page top is aligned with the
+   * container top. */
+  const found = await call(`
+    var p = document.querySelectorAll('.page')[ARGS.pageIndex];
+    if (!p) return false;
+    var el = p;
+    var wrap = null;
+    while (el && el.parentElement) {
+      el = el.parentElement;
+      var oy = getComputedStyle(el).overflowY;
+      if (oy === 'auto' || oy === 'scroll') { wrap = el; break; }
+    }
+    if (wrap) {
+      var pr = p.getBoundingClientRect();
+      var wr = wrap.getBoundingClientRect();
+      wrap.scrollTop += (pr.top - wr.top);
+    } else {
+      p.scrollIntoView({ block: 'start', inline: 'center', behavior: 'instant' });
+    }
+    return true;
+  `, { pageIndex }).catch(() => false);
+  if (!found) return null;
+  await sleep(900);
+  const clip = await call(`
+    var p = document.querySelectorAll('.page')[ARGS.pageIndex];
+    if (!p) return null;
+    var r = p.getBoundingClientRect();
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var x = Math.max(0, r.left + window.scrollX);
+    var y = Math.max(0, r.top + window.scrollY);
+    return {
+      x: x, y: y,
+      width: Math.min(r.width, vw - x),
+      height: Math.min(r.height, vh - y),
+    };
+  `, { pageIndex }).catch(() => null);
+  if (!clip || !(clip.width > 10) || !(clip.height > 10)) return null;
+  /* No captureBeyondViewport: expanding the viewport resets the app's inner
+   * scroller, which would move the page out of the captured region. */
+  const shot = await send('Page.captureScreenshot', {
+    format: 'png',
+    clip: { x: clip.x, y: clip.y, width: clip.width, height: clip.height, scale: 2 },
+  }).catch(() => null);
+  return shot && shot.data ? Buffer.from(shot.data, 'base64') : null;
+}
+
+/** PNG of the whole app window as the reviewer sees it. */
+async function captureWindowShot(send) {
+  const shot = await send('Page.captureScreenshot', { format: 'png' }).catch(() => null);
+  return shot && shot.data ? Buffer.from(shot.data, 'base64') : null;
 }
 
 /* ── The trials ───────────────────────────────────────────────────────────── */
@@ -226,7 +310,8 @@ async function runTrial(name, { pageIndex, find, replace, rotate }) {
   console.log(`\n===== ${name} =====`);
   const fixture = path.join(TMP, `trial-${name}.pdf`);
   await makeFixture(fixture);
-  const { child, call, PROFILE } = await boot(fixture);
+  copyOut(fixture, 'samples', `trial-${name}-source.pdf`);
+  const { child, call, send, PROFILE } = await boot(fixture);
   try {
     let bs = null;
     for (let i = 0; i < 60; i++) {
@@ -245,6 +330,11 @@ async function runTrial(name, { pageIndex, find, replace, rotate }) {
       const rot = await call(ROTATE_BODY);
       console.log('rotate:', JSON.stringify(rot));
     }
+    if (OUT_DIR) {
+      await sleep(700);
+      writeShot(path.join(OUT_DIR, 'screenshots', `trial-${name}-edited-page.png`), await capturePageShot(send, call, pageIndex));
+      writeShot(path.join(OUT_DIR, 'screenshots', `trial-${name}-app-window.png`), await captureWindowShot(send));
+    }
     const diag = await call(DIAG_BODY);
     console.log('diag:', JSON.stringify({ buildErr: diag.buildErr, warnings: diag.warnings, summary: diag.summary, edits: diag.edits }).slice(0, 2000));
     console.log('built texts:', JSON.stringify(diag.texts));
@@ -253,6 +343,10 @@ async function runTrial(name, { pageIndex, find, replace, rotate }) {
     await sleep(1200);
     const saved = await extract(fs.readFileSync(fixture));
     console.log('saved file on disk:', JSON.stringify(saved.texts.map((t) => t.replace(/\n/g, '|'))), 'rotations:', JSON.stringify(saved.rotations));
+    if (OUT_DIR) {
+      writeShot(path.join(OUT_DIR, 'screenshots', `trial-${name}-app-after-save.png`), await captureWindowShot(send));
+      copyOut(fixture, 'results', `trial-${name}-saved.pdf`);
+    }
     return { diag, save, saved };
   } finally {
     try { child.kill(); } catch { /* ignore */ }

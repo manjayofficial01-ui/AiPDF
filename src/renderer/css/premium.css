@@ -43,7 +43,12 @@
 
   --border:          #e3e8f0;
   --border-strong:   #cbd4e2;
-  --border-control:  #9aa8bd;
+  /* WCAG 1.4.11: a control boundary that carries meaning needs 3:1 against the
+     surface it sits on. #9aa8bd only reached 2.42:1 on white, so it is now
+     #75849a — 3.80:1 on white, 3.41:1 on the chrome band, 3.28:1 on the
+     accent-soft fill. Everything that used --border for a control outline now
+     uses this token instead, which is why the outlines read a little darker. */
+  --border-control:  #75849a;
 
   --text-1:          #111827;
   --text-2:          #3a465b;
@@ -61,9 +66,16 @@
   --accent-soft:        #eaf0ff;
   --accent-softer:      #f4f7ff;
   --accent-line:        #c9d7f7;
+  /* A boundary that carries a state (selected, active, on) must reach 3:1
+     against the surface it sits on — --accent-line only reaches 1.05–1.49:1
+     there, so state outlines use this stronger accent instead. */
+  --accent-line-strong: #3358d4;
   --accent-text:        #ffffff;
   --accent-rgb:         51,88,212;
-  --brand-mark:         linear-gradient(145deg, #6385f7 0%, #3358d4 55%, #2443a8 100%);
+  /* The brand mark carries a white glyph, so its lightest stop has to clear
+     4.5:1 against white on its own. #6385f7 measured 3.37:1; #4a6ee0
+     measures 4.53:1 and keeps the same hue. */
+  --brand-mark:         linear-gradient(145deg, #4a6ee0 0%, #3358d4 55%, #2443a8 100%);
 
   --ok:            #1f9d63;  --ok-ink: #127047;  --ok-solid: #178a56;  --ok-soft: #e6f6ee;
   --warn:          #d98a10;  --warn-ink: #96600a; --warn-solid: #bd7610; --warn-soft: #fdf3e0; --warn-line: #f0d6a0;
@@ -149,7 +161,8 @@
 
   --border:          #2a3547;
   --border-strong:   #3a4860;
-  --border-control:  #5a6b86;
+  /* #5a6b86 reached 2.79:1 on the dark surface; #6b7f9c reaches 3.70:1. */
+  --border-control:  #6b7f9c;
 
   --text-1:          #eef3fb;
   --text-2:          #c6d1e1;
@@ -166,9 +179,10 @@
   --accent-soft:        rgba(90,130,240,.20);
   --accent-softer:      rgba(90,130,240,.10);
   --accent-line:        rgba(135,168,255,.36);
+  --accent-line-strong: #87a8ff;
   --accent-text:        #ffffff;
   --accent-rgb:         135,168,255;
-  --brand-mark:         linear-gradient(145deg, #6d8dfa, #3358d4 60%, #233f9e);
+  --brand-mark:         linear-gradient(145deg, #4a6ee0, #3358d4 60%, #233f9e);
 
   --ok: #4ec48d; --ok-ink: #7bdcaa; --ok-solid: #1f8a5c; --ok-soft: rgba(78,196,141,.14);
   --warn: #f0b44f; --warn-ink: #f5c873; --warn-solid: #b57a17; --warn-soft: rgba(240,180,79,.14); --warn-line: rgba(240,180,79,.35);
@@ -452,7 +466,7 @@ body { font-feature-settings: "cv11" 1, "ss01" 1; }
 }
 .tab:hover { background: var(--tool-hover); }
 .tab.active {
-  background: var(--surface); border-color: var(--border);
+  background: var(--surface); border-color: var(--accent-line-strong);
   box-shadow: inset 0 2px 0 var(--accent), 0 -2px 8px rgba(19,32,58,.05);
   font-weight: 650;
 }
@@ -464,7 +478,7 @@ body { font-feature-settings: "cv11" 1, "ss01" 1; }
   height: 24px; padding: 0 10px; gap: 6px;
   font-size: 10.5px; font-weight: 650; letter-spacing: .1px;
   border-radius: 999px;
-  background: var(--accent-soft); border: 1px solid var(--accent-line); color: var(--accent-ink);
+  background: var(--accent-soft); border: 1px solid var(--accent-line-strong); color: var(--accent-ink);
 }
 .chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-4); box-shadow: 0 0 0 2px var(--surface); }
 .chip.on .dot, #aiChip.on .dot { background: var(--ok); }
@@ -633,7 +647,7 @@ body.density-compact .rbtn.large { height: 44px; min-width: 52px; }
 body.density-compact .rbtn.large .rlabel { max-width: 150px; }
 body.density-compact .rgroup { padding: 0 8px; }
 .ribbon-overflow {
-  border: 1px solid var(--border-strong); border-radius: 7px;
+  border: 1px solid var(--border-control); border-radius: 7px;
   background: var(--surface); box-shadow: var(--elev-2);
 }
 
@@ -674,7 +688,7 @@ body.density-compact .rgroup { padding: 0 8px; }
 .side-body { padding: 10px; }
 .mini-btn {
   height: 25px; padding: 0 9px; font-size: 10.5px; font-weight: 600;
-  border-radius: 6px; border: 1px solid var(--border); background: var(--surface);
+  border-radius: 6px; border: 1px solid var(--border-control); background: var(--surface);
   color: var(--text-2);
 }
 .mini-btn:hover { background: var(--tool-hover); color: var(--accent-ink); border-color: var(--accent-line); }
@@ -713,7 +727,7 @@ body.density-compact .rgroup { padding: 0 8px; }
 .st-local {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 2px 8px; border-radius: 999px;
-  border: 1px solid var(--ok-line, var(--border));
+  border: 1px solid var(--ok-line, var(--border-control));
   background: var(--ok-soft); color: var(--ok-ink);
   font-weight: 650; cursor: pointer; white-space: nowrap;
 }
@@ -1140,7 +1154,7 @@ html[data-skin="contrast"] .welcome-inner { border-width: 2px; }
 .st-theme {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 2px 8px; border-radius: 999px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-control);
   background: var(--surface-sunken); color: var(--text-2);
   font-weight: 650; cursor: pointer; white-space: nowrap;
 }

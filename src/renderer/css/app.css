@@ -554,7 +554,7 @@ button.primary, button.ghost, .tabs-row button {
 .icon-btn.active, .rail-btn.active, .mode-tab.active, .rbtn.active,
 .qbtn.active, .ruler-chip.active {
   background: var(--accent-soft); color: var(--accent-ink);
-  border-color: var(--accent-line); font-weight: var(--weight-semibold);
+  border-color: var(--accent-line-strong); font-weight: var(--weight-semibold);
 }
 .icon-btn.active svg, .rail-btn.active svg, .rbtn.active svg, .qbtn.active svg,
 .ruler-chip.active svg { color: var(--accent); }
@@ -688,7 +688,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible,
 .tab:hover { background: var(--tool-hover); color: var(--text-1); }
 .tab.active {
   background: var(--surface);
-  border-color: var(--border);
+  border-color: var(--accent-line-strong);
   border-bottom-color: var(--surface);
   color: var(--text-1);
   font-weight: var(--weight-semibold);
@@ -742,7 +742,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible,
   --ctl-fs: var(--text-xs);
   display: flex; align-items: center; gap: var(--space-15);
   background: var(--surface-sunken);
-  border-color: var(--border);
+  border-color: var(--border-control);
   color: var(--text-2);
   font-weight: var(--weight-semibold);
 }
@@ -856,8 +856,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible,
 }
 /* A real scrollbar + a sticky right-edge fade: ribbon groups no longer clip
    silently with no affordance. */
-.ribbon::-webkit-scrollbar { height: 6px; }
-.ribbon::-webkit-scrollbar-thumb {
+.ribbon::-webkit-scrollbar { height: 6px; }.ribbon::-webkit-scrollbar-thumb {
   background: var(--border-strong); border-radius: var(--radius-pill);
   border: 1px solid transparent; background-clip: content-box;
 }
@@ -872,6 +871,14 @@ input:focus-visible, select:focus-visible, textarea:focus-visible,
   background: linear-gradient(to right, transparent, var(--surface) 70%);
   z-index: 1;
 }
+/* When the ribbon scrolls it owns a real lane for the overflow button: the
+   scrollable content keeps 36 px of clear space after the last group, so the
+   sticky button never sits on top of a ribbon control. */
+.ribbon.is-overflowing { padding-right: 36px; }
+/* The inline-end padding tells the browser to leave room for that sticky
+   button when it scrolls a focused ribbon button into view (WCAG 2.4.11). */
+.ribbon { scroll-padding-inline-start: 8px; scroll-padding-inline-end: 30px; }
+.ribbon .rbtn, .ribbon .rgroup { scroll-margin-inline-end: 30px; }
 
 .rgroup {
   display: flex; flex-direction: column;
@@ -3202,7 +3209,10 @@ body.density-compact .rbtn.large .rlabel { font-size: 10px; max-width: 58px; }
   align-self: center;
   width: 26px;
   height: 26px;
-  margin-left: calc(-1 * var(--space-7));
+  /* A real gap, not a negative margin. The old -28px pulled the button back
+     over the last ribbon group's own control, which is how a focused ribbon
+     button ended up hidden under it (WCAG 2.4.11). */
+  margin-left: 6px;
   display: grid;
   place-items: center;
   padding: 0;
@@ -3671,4 +3681,71 @@ body.density-compact .rbtn.large .rlabel { font-size: 10px; max-width: 58px; }
   display: flex;
   align-items: center;
   gap: var(--space-15);
+}
+
+/* TEMP-G12-SPLIT — the cloud-open panel styles move in with the feature. */
+
+/* ══ Narrow-viewport layout — the browser edition at 320 CSS px ══════════════
+   The Electron window never goes below 940 px wide (src/main/main.js sets
+   minWidth: 940), so this block only ever applies to the browser edition.
+
+   It is what makes the 320 CSS px target real rather than a published claim:
+   nothing is clipped off-screen, every control stays reachable, and the
+   keyboard path to every primary action survives a 320 px viewport
+   (WCAG 2.2 AA 1.4.10 Reflow, 2.4.11 Focus Not Obscured). */
+@media (max-width: 480px) {
+  /* Electron's native caption buttons do not exist in a browser tab. The
+     138 px they reserve was dead space that pushed the title bar's right
+     group 133 px past the edge of a 320 px viewport. */
+  .tb-spacer-native { display: none; }
+
+  /* The title bar keeps its identity and its three actions. The wordmark and
+     the AI chip's text label are what give way. */
+  .brand-name, .brand-ver { display: none; }
+  .tb-right { margin-left: auto; gap: var(--space-1); }
+  #aiChipLabel { display: none; }
+
+  /* The menu row becomes ONE horizontal scroller. A single axis is the point:
+     a region that scrolls in two directions is exactly what 1.4.10 forbids. */
+  .menubar {
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: var(--space-1);
+    scrollbar-width: none;
+  }
+  .menubar::-webkit-scrollbar { display: none; }
+  .quick, .modes, .mb-right { flex: none; }
+
+  /* The status bar carries more readouts than a 320 px row can hold. It
+     scrolls on one axis rather than pushing the page sideways. */
+  .statusbar {
+    overflow-x: auto;
+    overflow-y: hidden;
+    min-width: 0;
+    padding: 0 var(--space-2);
+    scrollbar-width: none;
+  }
+  .statusbar::-webkit-scrollbar { display: none; }
+  .statusbar > * { flex: none; }
+  .st-grow { flex: none; width: var(--space-2); }
+
+  /* Three columns cannot fit in 320 px, so the side panels become drawers over
+     the canvas instead of permanent columns. The rail stays put — it is how
+     the user opens a drawer in the first place. */
+  .workspace { position: relative; }
+  .sidebar, .context {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--w-rail);
+    right: 0;
+    width: auto;
+    box-shadow: var(--elev-3);
+  }
+  .context { z-index: calc(var(--z-sidebar) + 1); }
+
+  /* The ribbon is already a one-axis scroller. Reserving room on the inline
+     end keeps a ribbon button that receives keyboard focus from sliding under
+     the sticky overflow button (2.4.11). */
+  .ribbon { scroll-padding-inline: 8px; }
 }

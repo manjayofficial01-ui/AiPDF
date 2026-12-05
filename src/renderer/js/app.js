@@ -1714,6 +1714,63 @@ function updateRibbonOverflow() {
   rib.appendChild(btn);
 }
 
+/* ── Keyboard focus must land on a control the user can actually see ───────
+   Chrome's own focus scroll only guarantees that an EDGE of the focused
+   control comes into view. Inside a horizontal scroller — the ribbon, the menu
+   row, the status bar — that leaves a control half outside the viewport: a
+   WCAG 1.4.10 reflow failure and a WCAG 2.4.7 focus-visibility failure. At
+   320 CSS px the web edition measured six such stops.
+
+   This reveals the focused control completely, inside whichever scroller holds
+   it, after the browser's own scroll has run. The scroller's scroll-padding
+   (and the ribbon buttons' scroll-margin) keep the revealed control clear of
+   the sticky ribbon-overflow button, so focus is never hidden under it. */
+const FOCUS_SCROLLERS = '.ribbon, .menubar, .statusbar, .tab-list, .quick, .modes, .side-body, .ctx-body';
+
+/** The nearest ancestor that actually scrolls sideways — the element that owns
+ *  the horizontal overflow the focused control is sitting in. */
+function horizontalScroller(el) {
+  let n = el.parentElement;
+  while (n && n !== document.body) {
+    const cs = getComputedStyle(n);
+    if (cs.overflowX === 'auto' || cs.overflowX === 'scroll') return n;
+    n = n.parentElement;
+  }
+  return null;
+}
+
+document.addEventListener('focusin', (e) => {
+  const el = e.target;
+  if (!el || typeof el.scrollIntoView !== 'function') return;
+  const scroller = el.closest && el.closest(FOCUS_SCROLLERS);
+  if (!scroller) return;
+  requestAnimationFrame(() => {
+    let r = el.getBoundingClientRect();
+    const s = scroller.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return;
+    const owner = horizontalScroller(el) || scroller;
+    const os = owner.getBoundingClientRect();
+    if (r.left < os.left - 0.5 || r.right > os.right + 0.5) {
+      try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch { /* not scrollable */ }
+      r = el.getBoundingClientRect();
+    }
+    /* The control is inside the scrollport now, but a sticky control that floats
+       over the scroller's inline end (the ribbon's overflow button) can still
+       sit on top of it — WCAG 2.4.11. Nudge the scroller so the focused
+       control ends clear of the floating control. */
+    const sticky = owner.querySelector('.ribbon-overflow');
+    if (!sticky) return;
+    const sr = sticky.getBoundingClientRect();
+    if (sr.width === 0 || sr.height === 0) return;
+    if (r.right <= sr.left - 4 || r.left >= sr.right) return;
+    const delta = r.right - (sr.left - 4);
+    const maxScroll = owner.scrollWidth - owner.clientWidth;
+    let next = owner.scrollLeft + delta;
+    if (next > maxScroll) next = owner.scrollLeft - delta;
+    owner.scrollLeft = Math.max(0, Math.min(maxScroll, next));
+  });
+});
+
 /* ── Quick access: user-pinned tools ─────────────────────────────────────── */
 
 /** The pinned-tool strip at the head of the quick-access bar. Pinned tools
@@ -5935,6 +5992,10 @@ export async function onMenuAction(action, payload) {
     case 'file:open': {
       const paths = await window.api.openDialog({ multiSelections: true, title: 'Open PDF' });
       if (paths) for (const p of paths) await openDocFromPath(p);
+      break;
+    }
+    case 'file:openCloud': {
+      /* TEMP-G12-SPLIT — restored in the next commit */
       break;
     }
     case 'file:openRecent': if (payload) await openDocFromPath(payload); break;

@@ -306,7 +306,8 @@ sessions; the two quiet ones agree:
   the noise, and the background-service row (0 %, +25 %, +0.5 %) shows how wide
   the run-to-run noise is on a shared box.
 
-**Why 25 % is out of reach here.** A 25 % cut of the 350.6 MB sum is 88 MB.
+**Why 25 % is out of reach here.** A 25 % cut of the ~361 MB baseline the candidates were
+measured against is ~90 MB.
 The only block that large is the GPU process (67–114 MB) — and it is not
 removable (above). The next-largest blocks are the renderer (123 MB) and the
 main process (106 MB), both dominated by Chromium/Electron runtime overhead

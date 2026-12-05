@@ -68,6 +68,7 @@ Every item is **regression-gated**: each has a command that fails if the behavio
 | **G14** | **Offline PDF/UA auto-tagging.** The Accessibility Checker can now *fix* a file, not only report on it: headings, paragraphs and tables are inferred from the page geometry and the document's own font-size statistics, and a real structure tree is written (`/StructTreeRoot` pointing at marked-content identifiers that exist in the page content streams, plus `/MarkInfo`, `/Lang`, `/ViewerPreferences`). The module contains **no network API**. | `src/renderer/js/autotag.js`, `src/renderer/js/assurance.js`, `src/renderer/js/agent.js` | `npm run test:autotag` — **45/45** | E-OWN-25 |
 | **G03** | **Local project workspace + deliverables.** A project is a **folder** containing `aipdf-project.json`; documents are added, removed and reordered, and the set is exported as an editable **DOCX, Markdown or HTML** deliverable generated on the machine from the document text read locally with pdf.js. No account, no server, no upload — the modules contain no network call at all. The workspace picks a *folder* so the main process can grant it for the session. | `src/renderer/js/project.js`, `src/renderer/js/deliverable.js`, `src/renderer/css/project.css` | `npm run test:project` — **36/36** | E-OWN-26 |
 | **G11** | **Image-heavy performance characterisation.** The probe now builds a **300-page image-heavy fixture** (98.4 MB, 1240×1754 JPEG per page, **zero text layer**) and measures it the way a user experiences it — the clock stops when the document canvas carries **real ink**, not when the file finishes loading. Measured: **1388 ms** from launch to the first painted frame, **995.9 MB** working set at that frame, peaking at **2202.0 MB** 10 s later. A published budget now exists for every metric (`docs/PERF-TARGETS.json`, `docs/PERFORMANCE-TARGETS.md`); the two transient-peak budgets are published as **envelopes** because that measurement depends on how many page rasters the renderer has decoded at the ten-second mark (observed 1579.4 / 1659.2 / 2202.0 MB across three sessions), and the tight guard is the first-paint pair. | `scripts/perf-probe.mjs`, `docs/PERF-BASELINE.json`, `docs/PERF-TARGETS.json` | `npm run perf:probe` · `npm run perf:gate` — **pass=30 fail=0 notexercised=3** | E-OWN-27 |
+| **G08** | **Long operations show progress and can be cancelled.** The register's last open actionable row — still `investigate` when the first pass finished. Both operations it names were triggered in the real app and measured: **OCR** already had a progress bar but had **no Cancel control and no `aria-busy`**; **PDF→Word** already had a determinate overlay but had **neither** either. Both now carry `aria-busy="true"` while they run and a **Cancel** control, and both stop at the next page boundary when it is pressed — the OCR keeps the pages it already read, the conversion writes **nothing** rather than saving a half-converted document. | `src/renderer/js/sidebar.js`, `src/renderer/js/pdf2word.js`, `src/renderer/css/app.css` | `npm run test:longop` — **13/13** (real Tesseract OCR in the real app) · `scripts/pdf2word-test.mjs` — 8 new checks | E-OWN-28 |
 | **G15** | **Idle-footprint profiling.** The 356.7 MB headline is now broken down **per process role**, read from the Chromium `--type=` switch rather than guessed: renderer 116.6 MB (33.2 %), main 103.5 MB (29.4 %), GPU 77.6 MB (22.2 %), utility/network 53.2 MB (15.2 %). The headline **double-counts shared pages** — the unique private footprint is **166.4 MB**, stable at 164–169 MB in every run. **No safe ≥ 25 % reduction exists**: the best repeatable candidate measured **−4 %** (`--disable-gpu-compositing`); `--disable-gpu` is 0 % (the app already calls `disableHardwareAcceleration()`), and `--in-process-gpu` removes a process but *raises* private bytes 167 → 204 MB. The remaining levers are app-source changes, not flags. | `scripts/perf-probe.mjs`, `scripts/perf-gate.mjs`, `docs/PERFORMANCE-TARGETS.md` | `npm run perf:gate` — **pass=30 fail=0 notexercised=3** | E-OWN-27 |
 
 ### What v3.0.0 does *not* claim
@@ -82,7 +83,9 @@ Every item is **regression-gated**: each has a command that fails if the behavio
 - **G04's real `ollama pull` download was not exercised** — no `ollama` binary is installed on this
   machine. The gate covers the no-CLI and empty-model branches only.
 - **The rival side of the scorecard is unchanged.** No competitor was re-measured in this pass.
-- **G08 (long-operation loading states) is still open.** It was never in the v2.31 or v3.0 scope.
+- **G08's scope is the two operations the register named.** "Every operation over 2 s" is wider
+  than what is gated: the automate pipeline and a manual export still report through the
+  status-bar busy label, and they are not individually gated.
 
 ---
 
@@ -110,9 +113,11 @@ verification sweep, one artefact:
 |---|---|---|---|
 | **v2.31 — Table Stakes Closure** | G10 / RG6 (a11y conformance), G11 (image-heavy performance), G15 (idle footprint), G04 (local-model discovery) | **v3.0.0** | `test:web-a11y` 7/7 · `perf:gate` 30/0/3 · `test:local-models` 13/13 |
 | **v3.0 — Strategic Bets** | G01 (MCP server), G03 (project workspace), G12 (open from a cloud folder), G13 (local CLI), G14 (offline auto-tagging) | **v3.0.0** | `test:mcp` 15/15 · `test:project` 36/36 · `test:cloud-open` 22/22 · `test:aipdf-cli` 40/40 · `test:autotag` 45/45 |
+| **added in the v3.0.0 pass** | G08 (long operations: progress + `aria-busy` + cancel) — the register's last open actionable row | **v3.0.0** | `test:longop` 13/13 |
 
-**Still open after v3.0.0:** G08 (long-operation loading states), and G15's own success metric —
-the idle-footprint *target* was not met and is now recorded as a measured negative result.
+**Still open after v3.0.0:** G05, G19 and G20 — the three **conscious non-goals**, which are
+decisions rather than gaps — and G15's own success metric, since the idle-footprint *target*
+was not met and is now recorded as a measured negative result.
 
 ---
 
@@ -143,6 +148,7 @@ npm run test:cloud-open        # G12  22 checks
 npm run test:aipdf-cli         # G13  40 checks
 npm run test:autotag           # G14  45 checks
 npm run test:project           # G03  36 checks
+npm run test:longop            # G08  13 checks (real Tesseract OCR)
 npm run perf:gate              # G11/G15  30 budgets, 3 not exercised
 
 npm run test:settings-search   # G02   13 checks
@@ -154,6 +160,10 @@ npm run test:ux-verify         # 19 checks (pre-existing chrome gate)
 npm run perf:probe             # writes docs/PERF-BASELINE.json
 ```
 
-**Not part of any release claim:** the `npm run test:audit` findings are pre-existing (the same
-findings are present at the baseline commit `01a2304`), and `npm run test:audit` was already
-failing before this branch. Nothing in v2.30.0 or v3.0.0 changed that.
+**Not part of any release claim:** `npm run test:audit` was already failing before this
+branch, and all of its findings are false positives of the same family — bindings the
+audit's static heuristics cannot see (a destructured parameter default, a named function
+expression, a destructured dynamic import). v3.0.0 did not add any: the count went from
+**8 findings to 5** when the new `cloudopen.js` module was rewritten into the form the
+audit understands, and the remaining five sit in files v3.0.0 did not touch
+(`app.js`, `batch.js`, `batch-core.js`, `web-shim.js`).

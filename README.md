@@ -133,6 +133,7 @@ Mapped from the capabilities that define the category leaders:
 | **Open from a cloud folder (v3.0)** | OneDrive, Dropbox, Google Drive, iCloud Drive, Box and pCloud are detected from the clients' own published locations, plus any folder carrying a sync marker. A PDF inside a mounted folder is opened **at its absolute path** and saved back to that same file — no import, no copy, no "(1)", no temp duplicate. In the browser the File System Access API keeps the file handle so the edit lands in the file's own location. | Acrobat SharePoint/Cloud Storage connectors |
 | **Local model discovery (v3.0)** | Settings ▸ AI assistant gains a **Local models** panel: detect a local endpoint, list every model with its size in bytes, and press Use — provider, base URL, model, auth mode `none` and an empty key are written for you, so a working offline AI session needs **no pasted URL**. The probe runs in the main process because the renderer's CSP blocks a fetch to `localhost` — the security policy was not weakened, the probe moved. No multi‑GB runtime is bundled. | Foxit on‑device models via Foundry Local |
 | **Web edition accessibility (v3.0)** | The browser edition now has a **published WCAG 2.2 AA conformance statement** and passes it: **7 of 7 criteria, 0 blocking failures at 320 CSS px** — no two‑axis scrolling, every text node ≥ 4.5:1, every control boundary ≥ 3:1, all 93 focus stops visible and unobscured. The earlier failing list (19 blocking failures) is kept in the statement so the change is auditable. | Acrobat / Foxit |
+| **Cancellable long jobs (v3.0)** | OCR and PDF→Word mark their busy region `aria-busy="true"` and offer a **Cancel** button that stops the work at the next page boundary — the pages already read keep their text, and a cancelled conversion writes **nothing** rather than saving a half‑converted document. | Acrobat · Foxit |
 
 ---
 
@@ -172,10 +173,11 @@ running app and regression-gated by a command that fails if the behaviour comes 
 
 v3.0 closes **every item still open** in the gap analysis
 ([`gap-analysis-2026-12-05.md`](gap-analysis-2026-12-05.md), plan in
-[`docs/ROADMAP-2026.md`](docs/ROADMAP-2026.md)) — the four remaining table-stakes items *and* the
-five Strategic Bets. They were planned as two releases (v2.31 and v3.0) and shipped as **one
-release on one branch, verified in one sweep**. Every item below is measured in the running app
-and regression-gated by a command that fails if the behaviour comes back.
+[`docs/ROADMAP-2026.md`](docs/ROADMAP-2026.md)) — the remaining table-stakes items, the
+Strategic Bets, and the register's last open actionable row (long operations). They were planned
+as two releases (v2.31 and v3.0) and shipped as **one release on one branch, verified in one
+sweep**. Every item below is measured in the running app and regression-gated by a command that
+fails if the behaviour comes back.
 
 - **Any AI agent can drive the editor.** AiPDF speaks the **Model Context Protocol** over stdio, so
   Claude, Copilot or any MCP client can call it locally. The tool list is read from the running
@@ -215,6 +217,11 @@ and regression-gated by a command that fails if the behaviour comes back.
   **7 of 7 criteria pass, 0 blocking**, with the earlier failing list kept so the change is
   auditable rather than merely asserted. Gate: `npm run test:web-a11y`
   (see [`docs/A11Y-CONFORMANCE.md`](docs/A11Y-CONFORMANCE.md)).
+- **A long operation shows progress and can be stopped.** OCR and PDF→Word both mark their busy
+  region `aria-busy="true"` while they run and offer a **Cancel** button that stops the work at
+  the next page boundary — the pages already read keep their text, and a cancelled conversion
+  writes **nothing** rather than saving a half-converted document.
+  Gate: `npm run test:longop` (13 checks, real Tesseract OCR in the real app).
 - **Performance is characterised and budgeted instead of guessed.** The probe now measures a
   **300-page image-heavy PDF** (98.4 MB, no text layer) the way a user sees it — the clock stops
   when the canvas carries real ink: **1388 ms** to the first painted frame, **995.9 MB** working

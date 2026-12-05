@@ -124,8 +124,42 @@ Mapped from the capabilities that define the category leaders:
 | **Assurance & trust (v2.25)** | Offline **document forensics** (embedded JavaScript, incremental-update history that can survive a redaction, print‑vs‑screen mismatches), a **PDF/UA + WCAG accessibility checker**, a **Trust Center** with a local egress ledger, and a **Version Timeline** (IndexedDB checkpoints with restore/export). Rebuild/sanitize repairs only change the open document's bytes — nothing reaches disk until you Save. | Foxit Action Inspector / Adobe Auto‑Tag |
 | **Appearance (v2.26)** | Nine colour palettes (Slate Indigo, Ocean Teal, Forest Emerald, Amber Ember, Rose Quartz, Violet Ink, Graphite, Aurora, High Contrast), each with light/dark variants. The gallery previews real painted colours, the status‑bar chip names the active palette, and `View ▸ Colour Theme` mirrors the choice in the native menu. The menu strip and the tool ribbon carry slightly different tints derived from the active palette, so the two stacked rows read as separate layers instead of one flat sheet. Focus mode and high contrast are persistent. | — |
 | **Full native Tools menu (v2.26)** | A top‑level `&Tools` menu exposes the complete 36‑tool catalogue, grouped Select / Text / Draw / Edit. Every ribbon tool has a native menu item and a dispatch case; `test:appearance` fails if either is missing. | — |
+| **Settings search (v2.30)** | The Settings dialog opens with a fuzzy search field already focused. It searches all ten sections — 52 labelled preferences — including a setting's own hint text and the words inside its control, so "tesseract" finds the OCR engine. Results are grouped by section; picking one opens its section, filters it and highlights the row. Keyboard throughout: `↑`/`↓` walk the results, `Enter` opens one, `Esc` clears the search without closing the dialog. | Acrobat · Foxit |
+| **Chrome accessibility floor (v2.30)** | Ribbon groups keep their natural width, so a button can no longer land on the next group's label (**0 collisions and 0 px of spill across all 11 tabs**). Every interactive chrome control reaches the WCAG 2.2 AA 2.5.8 minimum of 24×24 CSS px as a *pointer* target without growing its painted box, and no information‑bearing chrome label sits below 10.5 px. | — |
 
 ---
+
+## What v2.30 closes
+
+v2.30 is the first release built from a **competitive gap analysis** against Adobe Acrobat and
+Foxit PDF Editor ([`gap-analysis-2026-12-05.md`](gap-analysis-2026-12-05.md), with the resulting
+plan in [`docs/ROADMAP-2026.md`](docs/ROADMAP-2026.md)). Every item below is measured in the
+running app and regression-gated by a command that fails if the behaviour comes back.
+
+- **Settings are two keystrokes away.** The Settings dialog now opens with a fuzzy search field
+  already focused. It searches all ten sections — 52 labelled preferences — including a setting's
+  own hint text and the words inside its control ("tesseract" finds the OCR engine). Results are
+  grouped by section; picking one opens its section, filters it down and highlights the row.
+  `↑`/`↓` walk the results, `Enter` opens one, `Esc` clears the search without closing the dialog.
+  Gate: `npm run test:settings-search` (13 checks).
+- **Ribbon labels no longer collide.** A ribbon group used to be squeezed below the width its
+  buttons needed, so buttons landed on the next group's labels (*"Add link"* over *"Highlight"* on
+  Home, 100 px of spill on Comment). Groups now keep their natural width and the ribbon scrolls
+  with its edge fade and overflow button instead. **0 collisions, 0 px of spill on all 11 tabs.**
+- **Small controls are now small to look at and easy to hit.** Every interactive chrome control
+  reaches the WCAG 2.2 AA 2.5.8 minimum of 24×24 CSS px as a *pointer* target, without growing the
+  painted box and disturbing the chrome geometry.
+- **The chrome type floor is 10.5 px.** The 9–10 px labels in the title bar, ribbon group titles
+  and sidebar titles were raised, with hierarchy carried by weight and tracking instead of size.
+- **The page count tells the truth.** After a structural change the status bar used to read
+  *"Page 3 / 2"* while Document information correctly said 2 pages — `doc.currentPage` was never
+  clamped after the document was reloaded. It is now, and the view follows it.
+- **A blank page is labelled "Empty", not "OCR".** Empty pages are told apart from scanned ones
+  through the PDF's own drawing operators, so the badge states what actually happened. A page that
+  was flattened to curves is still recognised as scanned.
+- **The reviewer evidence package is a build step.** `npm run test:evidence` regenerates
+  `dist-evidence/AiPDF-Editor-Round-3-Evidence.zip` — fixtures, repro commands, screenshots, logs
+  and a `REVIEW.md` that states the archive's own limits — instead of it being hunted for by hand.
 
 ## What v2.26 closes
 
@@ -729,6 +763,13 @@ window (via `scripts/win-visible.ps1`) and that `requestAnimationFrame` fires.
   a plan cannot mutate anything before you approve it, and an approved change is
   confirmed in the bytes that were written (`test:trust`, `test:redact`,
   `test:editplan`).
+- v2.30 added the **settings search** (fuzzy, across all ten sections, focused on open), a
+  **ribbon-layout fix** (0 label collisions, 0 group spill, every chrome control at a ≥ 24×24 CSS
+  px pointer target, a 10.5 px chrome type floor), **two truthfulness fixes** (the status bar now
+  agrees with Document information after a structural change; a blank page is labelled "Empty"
+  rather than "OCR"), and a **reviewer evidence archive** that is now generated by a command
+  (`npm run test:evidence`). Each has its own gate; see
+  [`docs/ROADMAP-2026.md`](docs/ROADMAP-2026.md) for what is still open and why.
 - v2.25 added an offline **checker and repair surface** for PDF/UA / WCAG
   (tag order, `/Lang`, alt text, headings, table structure) plus document
   forensics, the Trust Center ledger and a local version timeline. The checker

@@ -1,7 +1,7 @@
 {
   "name": "aipdf-editor",
   "productName": "AiPDF Editor",
-  "version": "2.29.0",
+  "version": "2.30.0",
   "description": "AiPDF Editor — a modern Electron-based PDF viewer & editor with AI assistance, contract intelligence, smart redaction, multi-provider read-aloud and an agentic AI bot",
   "main": "src/main/main.js",
   "author": {
@@ -90,6 +90,12 @@
     "test:anna-adapter": "node scripts/anna-adapter-test.mjs",
     "test:anna-e2e": "node scripts/anna-e2e-test.mjs",
     "test:review-anna": "node scripts/review-trials-anna.mjs",
+    "test:evidence": "node scripts/make-review-evidence.mjs",
+    "test:settings-search": "node scripts/settings-search-test.mjs",
+    "test:page-count": "node scripts/page-count-test.mjs",
+    "test:ocr-badge": "node scripts/ocr-badge-test.mjs",
+    "test:chrome-layout": "node scripts/chrome-layout-test.mjs",
+    "perf:probe": "node scripts/perf-probe.mjs",
     "test:relay": "node scripts/relay-policy-test.mjs && node scripts/web-relay-test.mjs",
     "test:secure-settings": "node scripts/secure-settings-test.mjs && node scripts/web-secrets-test.mjs",
     "test:visualdiff": "node scripts/visualdiff-test.mjs",

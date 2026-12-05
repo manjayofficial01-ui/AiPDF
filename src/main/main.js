@@ -825,6 +825,21 @@ ipcMain.handle('env:cloud', () => {
 });
 
 /**
+ * Does this path exist? — answered for paths inside a detected cloud mount.
+ *
+ * `fs:exists` deliberately requires a prior grant (the user opened or dropped
+ * the file), which a mount root never has. A mount root is not a user file
+ * though: it is a folder the sync client itself publishes, and the only
+ * question asked is whether it is there. The answer is therefore limited to
+ * paths inside a detected mount, and it is a boolean — no contents, no size.
+ */
+ipcMain.handle('cloud:exists', (_e, target) => {
+  const abs = path.resolve(String(target || ''));
+  if (!insideCloudRoot(abs)) return false;
+  try { return fs.statSync(abs).isDirectory(); } catch { return false; }
+});
+
+/**
  * List one directory inside a detected cloud mount.
  * Returns the entries and nothing about the filesystem outside a mount root.
  */

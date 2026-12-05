@@ -354,7 +354,14 @@ async function readCloudEnv(api) {
 }
 
 async function bridgeExists(api, p) {
-  if (!api || typeof api.fileExists !== 'function') return false;
+  if (!api) return false;
+  // A mount root is a folder the sync client publishes, not a user file, so it
+  // is checked through the dedicated bridge: `fs:exists` needs a prior grant
+  // (the user opened or dropped the file) and a mount root never has one.
+  if (typeof api.cloudPathExists === 'function') {
+    try { return !!(await api.cloudPathExists(p)); } catch { /* fall through */ }
+  }
+  if (typeof api.fileExists !== 'function') return false;
   try { return !!(await api.fileExists(p)); } catch { return false; }
 }
 
@@ -405,6 +412,27 @@ async function collectTree(roots, listDir, { maxDepth, maxDirs }) {
   };
   for (const root of roots || []) await walk(normalizePath(root), 0);
   return { dirs, files, entries };
+}
+
+/**
+ * Every PDF inside a mounted cloud folder, listed from the running app.
+ *
+ * The bridge can only list one directory at a time and it is asynchronous, so
+ * the tree is collected first and the (synchronous) pure lister is then fed
+ * from that snapshot.
+ *
+ * @returns {Promise<Array<{path:string,name:string}>>}
+ */
+export async function listCloudPdfsInApp({ mountPath = '', maxDepth = 3, limit = 100 } = {}) {
+  const root = normalizePath(mountPath);
+  const api = (typeof window !== 'undefined' && window.api) || null;
+  if (!root || !api || typeof api.listDir !== 'function') return [];
+  const tree = await collectTree([root], (dir) => api.listDir(dir), { maxDepth, maxDirs: 400 });
+  const probe = {
+    exists: (p) => tree.dirs.has(pathKey(p)) || tree.files.has(pathKey(p)),
+    list: (p) => tree.entries.get(pathKey(p)) || [],
+  };
+  return listCloudPdfs({ mountPath: root, probe, maxDepth, limit });
 }
 
 /* ── DESKTOP half — open in place ───────────────────────────────────────── */
@@ -561,12 +589,9 @@ export async function openCloudFromMenu() {
   // Ask the bridge for each mount's contents, then list the PDFs inside it.
   const rows = [];
   for (const m of mounts) {
-    let entries = [];
-    try { entries = await window.api.listDir(m.path); } catch { entries = []; }
-    const probe = { exists: () => true, list: (dir) => (dir === m.path ? entries : []) };
-    for (const pdf of listCloudPdfs({ mountPath: m.path, probe, maxDepth: 3, limit: 100 })) {
-      rows.push({ ...pdf, provider: m.label, mount: m.path });
-    }
+    let pdfs = [];
+    try { pdfs = await listCloudPdfsInApp({ mountPath: m.path, maxDepth: 3, limit: 100 }); } catch { pdfs = []; }
+    for (const pdf of pdfs) rows.push({ ...pdf, provider: m.label, mount: m.path });
   }
   let chosen = null;
   const picked = await showModal({

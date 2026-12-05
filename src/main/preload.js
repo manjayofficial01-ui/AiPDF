@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('api', {
   fileStat: (filePath) => ipcRenderer.invoke('fs:stat', filePath),
   /** The cloud clients' own environment variables — nothing else. */
   cloudEnv: () => ipcRenderer.invoke('env:cloud'),
+  /** Does a detected cloud mount folder exist? (true/false, nothing else) */
+  cloudPathExists: (dirPath) => ipcRenderer.invoke('cloud:exists', dirPath),
   /** List a folder inside a detected cloud mount (not an arbitrary directory).
    *  Returns the entries array; a folder the main process refuses to list
    *  simply comes back empty. */

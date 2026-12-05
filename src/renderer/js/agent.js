@@ -496,7 +496,11 @@ export const TOOLS = {
     // Size the edit rect from the text so multi-line additions render without
     // clipping (the rectangle is NOT painted — bg is null).
     const lines = text.split(/\r?\n/);
-    const estW = clamp(Math.max(120, ...(lines.length ? lines.map((l) => l.length) : [12]) * size * 0.55), 60, w - x - 4);
+    // The widest line, in characters. The old expression multiplied the ARRAY
+    // by a number (NaN) and then spread it, which threw
+    // "Spread syntax requires ...iterable" — add_text was broken on every call.
+    const widest = Math.max(12, ...lines.map((l) => l.length));
+    const estW = clamp(Math.max(120, widest * size * 0.55), 60, w - x - 4);
     const estH = clamp(lines.length * size * 1.4, size * 1.4, h - y - 2);
     doc.textEdits.push({
       id: 'te' + Math.random().toString(36).slice(2, 8),

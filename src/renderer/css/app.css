@@ -3752,20 +3752,28 @@ body.density-compact .rbtn.large .rlabel { font-size: 10px; max-width: 58px; }
   .statusbar > * { flex: none; }
   .st-grow { flex: none; width: var(--space-2); }
 
-  /* Three columns cannot fit in 320 px, so the side panels become drawers over
-     the canvas instead of permanent columns. The rail stays put — it is how
-     the user opens a drawer in the first place. */
+  /* Three columns cannot fit in 320 px, so the side panels become a bottom
+     sheet over the canvas instead of permanent columns. The canvas keeps the
+     full width above it; the rail stays put because it is how a sheet is
+     opened in the first place. */
   .workspace { position: relative; }
   .sidebar, .context {
     position: absolute;
-    top: 0;
-    bottom: 0;
-    left: var(--w-rail);
+    left: 0;
     right: 0;
+    top: auto;
+    bottom: 0;
+    height: 45vh;
     width: auto;
+    border-right: 0;
+    border-top: 1px solid var(--border);
     box-shadow: var(--elev-3);
+    z-index: var(--z-sidebar);
   }
   .context { z-index: calc(var(--z-sidebar) + 1); }
+  /* One sheet at a time: two open at once would cover the document twice
+     over, and a 320 px screen cannot carry two columns of properties. */
+  .workspace:has(.sidebar:not(.hidden)) .context { display: none; }
 
   /* The ribbon is already a one-axis scroller. Reserving room on the inline
      end keeps a ribbon button that receives keyboard focus from sliding under

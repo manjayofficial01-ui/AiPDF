@@ -711,17 +711,48 @@ function renderOcrPanel() {
 
   const runBtn = el('button', { class: 'mini-btn primary', text: 'OCR page' });
   const allBtn = el('button', { class: 'mini-btn', text: `All scanned (${(doc.scanned ? doc.scanned.size : 0)})` });
-  const prog = el('div', { class: 'ocr-progress' }, [el('div', { class: 'bar' }), el('span', { class: 'lbl', text: '' })]);
+  /* G08 — a long operation has to show progress AND be cancellable. The
+     progress bar already existed; the Cancel control and `aria-busy` did not.
+     `aria-busy` goes on the region that is being updated, so a screen reader
+     is told the bar is live rather than just reading a stale label. */
+  const prog = el('div', {
+    class: 'ocr-progress',
+    role: 'status',
+    'aria-live': 'polite',
+    'aria-busy': 'false',
+  }, [el('div', { class: 'bar' }), el('span', { class: 'lbl', text: '' })]);
+  const cancelBtn = el('button', { class: 'mini-btn ocr-cancel', text: 'Cancel', title: 'Stop the OCR run at the next page' });
+  cancelBtn.hidden = true;
+  let cancelRequested = false;
   const setProg = (status, p) => {
     prog.classList.toggle('on', ocrBusy);
+    prog.setAttribute('aria-busy', ocrBusy ? 'true' : 'false');
     prog.querySelector('.bar').style.setProperty('--p', Math.round((p || 0) * 100) + '%');
     prog.querySelector('.lbl').textContent = status || '';
+  };
+  const beginRun = (multi) => {
+    ocrBusy = true;
+    cancelRequested = false;
+    runBtn.disabled = allBtn.disabled = true;
+    cancelBtn.hidden = !multi;
+    cancelBtn.disabled = false;
+  };
+  const endRun = () => {
+    ocrBusy = false;
+    runBtn.disabled = allBtn.disabled = false;
+    cancelBtn.hidden = true;
+    cancelBtn.disabled = true;
+    setProg('', 0);
+  };
+  cancelBtn.onclick = () => {
+    cancelRequested = true;
+    cancelBtn.disabled = true;
+    prog.querySelector('.lbl').textContent = 'Cancelling…';
   };
 
   runBtn.onclick = async () => {
     if (ocrBusy) return;
-    ocrBusy = true;
-    runBtn.disabled = allBtn.disabled = true;
+    beginRun(false);
     try {
       setProg('Preparing…', 0.02);
       await ocrPage(doc.currentPage ?? 0, langSel.value, (m) => setProg(`${m.status}…`, m.progress));
@@ -731,36 +762,42 @@ function renderOcrPanel() {
       toast('OCR failed: ' + (e.message || e), 'err', 6000);
       console.error(e);
     } finally {
-      ocrBusy = false;
-      runBtn.disabled = allBtn.disabled = false;
-      setProg('', 0);
+      endRun();
     }
   };
   allBtn.onclick = async () => {
     if (ocrBusy) return;
     const pages = [...(doc.scanned || [])].sort((a, b) => a - b);
     if (!pages.length) return toast('No scanned pages were detected — everything already has a text layer.', 'info', 5000);
-    ocrBusy = true;
-    runBtn.disabled = allBtn.disabled = true;
+    beginRun(true);
+    let done = 0;
     try {
       for (let k = 0; k < pages.length; k++) {
+        /* The cancel is honoured at the page boundary: the page in flight
+           finishes (its worker is shared and cached, so killing it mid-page
+           would cost the engine restart), and no further page is started. */
+        if (cancelRequested) break;
         setProg(`Page ${pages[k] + 1} (${k + 1}/${pages.length})…`, k / pages.length);
         await ocrPage(pages[k], langSel.value, (m) => setProg(`Page ${pages[k] + 1} — ${m.status}…`, (k + (m.progress || 0)) / pages.length));
+        done = k + 1;
       }
-      toast(`OCR finished on ${pages.length} page(s)`, 'ok');
+      if (cancelRequested) {
+        toast(`OCR cancelled after ${done} of ${pages.length} page(s) — the pages already read keep their text.`, 'info', 6000);
+      } else {
+        toast(`OCR finished on ${pages.length} page(s)`, 'ok');
+      }
       renderSidebar();
     } catch (e) {
       toast('OCR failed: ' + (e.message || e), 'err', 6000);
       console.error(e);
     } finally {
-      ocrBusy = false;
-      runBtn.disabled = allBtn.disabled = false;
-      setProg('', 0);
+      endRun();
     }
   };
   tools.append(engineSel, langSel, runBtn, allBtn, aiSetupBtn, engineLabel);
   if (engineKind !== 'tesseract') tools.append(hintInput);
   body.appendChild(prog);
+  body.appendChild(cancelBtn);
 
   const scannedCount = doc.scanned ? doc.scanned.size : null;
   const results = Object.keys(doc.ocr || {}).map(Number).sort((a, b) => a - b);

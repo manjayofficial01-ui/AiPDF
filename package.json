@@ -102,6 +102,7 @@
     "test:cloud-open": "node scripts/cloud-open-test.mjs",
     "test:autotag": "node scripts/autotag-test.mjs",
     "test:project": "node scripts/project-workspace-test.mjs",
+    "test:longop": "node scripts/longop-test.mjs",
     "perf:probe": "node scripts/perf-probe.mjs",
     "perf:gate": "node scripts/perf-gate.mjs",
     "test:relay": "node scripts/relay-policy-test.mjs && node scripts/web-relay-test.mjs",

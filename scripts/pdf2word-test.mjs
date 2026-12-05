@@ -392,6 +392,65 @@ check('progress overlay names the page being read',
 check('progress overlay is removed after the run',
   !!prog && prog.after === false && prog.ok === true, JSON.stringify(prog).slice(0, 160));
 
+/* ── 3f. G08: the busy region says it is busy, and the run can be cancelled ─ */
+// A long operation has to show progress AND be cancellable. The overlay carries
+// `aria-busy` and a Cancel control; cancelling stops the run at the next page
+// boundary and writes nothing at all — a half-converted document must not be
+// saved with a silent hole in it.
+const cancelRun = await evJson(`(async function(){
+  let release, resume;
+  const seen = new Promise((r) => { release = r; });
+  const hold = new Promise((r) => { resume = r; });
+  const stub = async () => { release(); await hold; return '<p>cancel page</p>'; };
+  const p = window.__aipdfConvertToWord({
+    busy: () => {}, vision: stub, pages: [0, 1, 2], mode: 'standard',
+    api: { saveDialog: async () => ${JSON.stringify(path.join(UD, 'out-cancel.docx'))}, writeFile: (p, d) => window.api.writeFile(p, d) },
+  });
+  await seen;
+  const card = document.querySelector('.p2w-card');
+  const btn = document.querySelector('.p2w-cancel');
+  const during = {
+    overlay: !!document.querySelector('.p2w-overlay'),
+    ariaBusy: card ? card.getAttribute('aria-busy') : null,
+    role: card ? card.getAttribute('role') : null,
+    cancelPresent: !!btn,
+    cancelDisabled: btn ? !!btn.disabled : null,
+    cancelText: btn ? btn.textContent : null,
+  };
+  if (btn) btn.click();
+  const afterClick = {
+    label: (document.querySelector('.p2w-label') || {}).textContent || '',
+    cancelDisabled: btn ? !!btn.disabled : null,
+  };
+  resume();
+  const r = await p;
+  return JSON.stringify({
+    during, afterClick,
+    after: { overlay: !!document.querySelector('.p2w-overlay'), ariaBusy: card ? card.getAttribute('aria-busy') : null },
+    result: r,
+  });
+})()`);
+check('the conversion overlay marks itself aria-busy="true"',
+  !!cancelRun && cancelRun.during.ariaBusy === 'true', JSON.stringify(cancelRun && cancelRun.during));
+check('the busy region is announced as a dialog',
+  !!cancelRun && cancelRun.during.role === 'dialog', JSON.stringify(cancelRun && cancelRun.during.role));
+check('the conversion offers a Cancel control while it runs',
+  !!cancelRun && cancelRun.during.cancelPresent === true && cancelRun.during.cancelDisabled === false,
+  JSON.stringify(cancelRun && cancelRun.during));
+check('cancelling says so before the run stops',
+  !!cancelRun && /cancel/i.test(cancelRun.afterClick.label), JSON.stringify(cancelRun && cancelRun.afterClick));
+check('the cancelled conversion reports that it was cancelled',
+  !!cancelRun && cancelRun.result && cancelRun.result.ok === false && cancelRun.result.reason === 'cancelled',
+  JSON.stringify(cancelRun && cancelRun.result));
+check('the cancelled conversion stopped before the last page',
+  !!cancelRun && cancelRun.result && cancelRun.result.pages < cancelRun.result.total,
+  JSON.stringify(cancelRun && cancelRun.result));
+check('the cancelled conversion wrote no file',
+  !fs.existsSync(path.join(UD, 'out-cancel.docx')), path.join(UD, 'out-cancel.docx'));
+check('the busy region is released after the cancelled run',
+  !!cancelRun && cancelRun.after.overlay === false && cancelRun.after.ariaBusy === 'false',
+  JSON.stringify(cancelRun && cancelRun.after));
+
 /* ── 4. The gate: no provider configured → setup dialog, not a crash ─────── */
 
 const gate = await evJson(`(async function(){

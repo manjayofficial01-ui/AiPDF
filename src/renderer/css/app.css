@@ -2101,6 +2101,8 @@ label.cb:focus-within { outline: var(--ring-w) solid var(--ring); outline-offset
 .p2w-title { font-weight: var(--weight-semibold); color: var(--text-1); font-size: var(--text-md); }
 .p2w-label { font-size: var(--text-sm); color: var(--text-2); min-height: 1.2em; }
 .p2w-pct { font-size: var(--text-sm); color: var(--text-2); text-align: right; font-variant-numeric: tabular-nums; }
+/* G08 — the conversion can be cancelled from the overlay. */
+.p2w-cancel { align-self: flex-start; margin-top: var(--space-1); }
 
 /* Toasts — lifted clear of the zoom pill so the two never collide. */
 .toast-root {
@@ -2584,6 +2586,10 @@ body.tool-editText .textLayer span:hover {
   transition: width var(--dur-base) var(--ease-out);
 }
 .ocr-progress .lbl { font-size: var(--text-xs); color: var(--text-3); white-space: nowrap; }
+/* G08 — a long operation must be cancellable. The Cancel control sits under
+   the OCR progress bar and only exists while a run is in flight. */
+.ocr-cancel { align-self: flex-start; margin-top: var(--space-05); }
+.ocr-cancel[hidden] { display: none; }
 .ocr-note {
   font-size: var(--text-xs);
   padding: var(--space-2) var(--space-25);

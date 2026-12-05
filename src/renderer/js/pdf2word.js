@@ -479,22 +479,37 @@ async function askOptions(doc) {
  * Non-blocking progress overlay. Starts as an indeterminate shimmer, then
  * switches to a determinate bar + percentage once page reading begins, so a
  * long conversion visibly moves instead of freezing the window.
+ *
+ * G08 — a long operation must be cancellable, and the busy region must say
+ * so to assistive technology. The overlay carries `aria-busy="true"` while it
+ * is up and a Cancel button that sets `cancelled`; the page loop checks that
+ * flag before every page, so the page in flight finishes and no further page
+ * is started.
  */
 function openProgress(title) {
   const bar = el('div', { class: 'busy-bar inline' });
   const label = el('div', { class: 'p2w-label', text: 'Preparing…' });
   const pct = el('div', { class: 'p2w-pct', text: '0%' });
-  const card = el('div', { class: 'p2w-card' }, [
+  const cancel = el('button', { class: 'mini-btn p2w-cancel', text: 'Cancel', title: 'Stop the conversion after the current page' });
+  const card = el('div', { class: 'p2w-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, 'aria-busy': 'true' }, [
     el('div', { class: 'p2w-title', text: title }),
     label,
     bar,
     pct,
+    cancel,
   ]);
   const overlay = el('div', { class: 'p2w-overlay' }, [card]);
   document.body.appendChild(overlay);
   let determinate = false;
   let closed = false;
+  let cancelled = false;
+  cancel.onclick = () => {
+    cancelled = true;
+    cancel.disabled = true;
+    label.textContent = 'Cancelling after this page…';
+  };
   return {
+    get cancelled() { return cancelled; },
     set(p, text) {
       const v = Math.max(0, Math.min(100, Math.round(Number(p) || 0)));
       if (!determinate) { bar.className = 'busy-bar inline determinate'; determinate = true; }
@@ -502,7 +517,7 @@ function openProgress(title) {
       pct.textContent = v + '%';
       if (text) label.textContent = text;
     },
-    close() { if (!closed) { closed = true; overlay.remove(); } },
+    close() { if (!closed) { closed = true; card.setAttribute('aria-busy', 'false'); overlay.remove(); } },
   };
 }
 
@@ -548,6 +563,15 @@ export async function convertPdfToWord(opts = {}) {
   const prog = openProgress('Converting to Word');
   try {
     for (let k = 0; k < total; k++) {
+      /* G08 — the Cancel control stops the run at the page boundary: the page
+         in flight finishes, no further page is started, and nothing is
+         written. The half-converted document is discarded rather than saved
+         with a silent hole in it. */
+      if (prog.cancelled) {
+        busy(false);
+        toast(`PDF to Word cancelled after ${k} of ${total} page(s) — nothing was written.`, 'info', 6000);
+        return { ok: false, reason: 'cancelled', pages: k, total };
+      }
       const i = plan.pages[k];
       // Pages occupy the first 90% of the bar; packing/saving the rest.
       prog.set((k / total) * 90, `AI reading page ${i + 1} (${k + 1}/${total})…`);

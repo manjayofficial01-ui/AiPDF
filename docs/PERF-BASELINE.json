@@ -1,137 +1,3092 @@
 {
   "meta": {
-    "when": "2026-12-05T09:54:24.993Z",
+    "when": "2026-12-05T11:37:09.829Z",
     "platform": "win32 x64",
     "node": "v25.8.1",
     "electron": "electron.exe",
+    "electronVersion": "see package.json (electron ^33.4.11)",
+    "machine": {
+      "manufacturer": "LENOVO",
+      "model": "83DV",
+      "ramGb": 11.7,
+      "cpu": "13th Gen Intel(R) Core(TM) i5-13450HX",
+      "logicalCores": 16,
+      "os": "Microsoft Windows 11 Home 10.0.26300"
+    },
+    "runs": {
+      "cold": 3,
+      "warm": 3,
+      "textOpen": 2,
+      "imageOpen": 2,
+      "footprintCandidates": 6,
+      "footprintRunsPerCandidate": 2
+    },
     "fixture": {
       "pages": 300,
       "bytes": 519493
+    },
+    "fixtures": {
+      "text": {
+        "path": "C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fixtures\\text-300p.pdf",
+        "bytes": 519493,
+        "pages": 300,
+        "kind": "text"
+      },
+      "image": {
+        "path": "C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fixtures\\image-300p.pdf",
+        "bytes": 98407954,
+        "pages": 300,
+        "kind": "image-heavy",
+        "imageWidth": 1240,
+        "imageHeight": 1754,
+        "jpegQuality": 55,
+        "textLayerBytes": 0,
+        "perPageImageBytes": {
+          "min": 318782,
+          "median": 327986,
+          "max": 337887,
+          "total": 98251982
+        },
+        "bytesPerPage": 328027
+      }
+    },
+    "method": {
+      "cold": "fresh os.tmpdir() profile per run; launch -> __aipdfBooted -> first requestAnimationFrame",
+      "warm": "one profile reused for all warm runs",
+      "open": "fresh os.tmpdir() profile per run; the PDF is passed on the command line; the clock stops when the document canvas carries real ink",
+      "memory": "working set (WorkingSetSize) and private bytes (PrivatePageCount) of the whole electron.exe tree, descendants walked recursively and re-queried until the set stopped growing",
+      "median": "median over the runs of a scenario"
     }
   },
   "cold": [
     {
       "label": "cold-1",
-      "bootedMs": 2652,
-      "firstFrameMs": 2669,
-      "cdpReadyMs": 553,
+      "bootedMs": 2232,
+      "rendererBootMs": 2045,
+      "firstFrameMs": 2239,
+      "bootToPaintMs": null,
+      "paintMs": null,
+      "cdpReadyMs": 254,
       "raf": "rafOK",
       "docOpen": null,
-      "workingSetMb": 356.5,
-      "electronProcs": 4
+      "workingSetMb": 360,
+      "privateMb": 164.8,
+      "settledWorkingSetMb": null,
+      "settledPrivateMb": null,
+      "electronProcs": 4,
+      "tree": {
+        "totalWorkingSetMb": 360,
+        "totalPrivateMb": 164.8,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 121.3,
+            "privateMb": 51,
+            "count": 1,
+            "share": 0.337
+          },
+          {
+            "role": "main",
+            "mb": 103.5,
+            "privateMb": 76.3,
+            "count": 1,
+            "share": 0.288
+          },
+          {
+            "role": "gpu",
+            "mb": 82.2,
+            "privateMb": 22.1,
+            "count": 1,
+            "share": 0.228
+          },
+          {
+            "role": "utility",
+            "mb": 53,
+            "privateMb": 15.4,
+            "count": 1,
+            "share": 0.147
+          }
+        ],
+        "processes": [
+          {
+            "pid": 14260,
+            "parentPid": 24460,
+            "name": "electron.exe",
+            "chromiumType": "renderer",
+            "role": "renderer",
+            "workingSetMb": 121.3,
+            "privateMb": 51,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-cold-DEWwNM\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox …"
+          },
+          {
+            "pid": 24460,
+            "parentPid": 19760,
+            "name": "electron.exe",
+            "chromiumType": null,
+            "role": "main",
+            "workingSetMb": 103.5,
+            "privateMb": 76.3,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-cold-DEWwNM --remote-debugging-port=34095"
+          },
+          {
+            "pid": 2028,
+            "parentPid": 24460,
+            "name": "electron.exe",
+            "chromiumType": "gpu-process",
+            "role": "gpu",
+            "workingSetMb": 82.2,
+            "privateMb": 22.1,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-cold-DEWwNM\" --gpu-preferences=UAAAAAAAAADgAA…"
+          },
+          {
+            "pid": 13108,
+            "parentPid": 24460,
+            "name": "electron.exe",
+            "chromiumType": "utility",
+            "role": "utility",
+            "workingSetMb": 53,
+            "privateMb": 15.4,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+          }
+        ]
+      },
+      "settledTree": null
     },
     {
       "label": "cold-2",
-      "bootedMs": 1517,
-      "firstFrameMs": 1529,
-      "cdpReadyMs": 451,
+      "bootedMs": 1095,
+      "rendererBootMs": 907,
+      "firstFrameMs": 1181,
+      "bootToPaintMs": null,
+      "paintMs": null,
+      "cdpReadyMs": 214,
       "raf": "rafOK",
       "docOpen": null,
-      "workingSetMb": 358.1,
-      "electronProcs": 4
+      "workingSetMb": 349.6,
+      "privateMb": 166.7,
+      "settledWorkingSetMb": null,
+      "settledPrivateMb": null,
+      "electronProcs": 4,
+      "tree": {
+        "totalWorkingSetMb": 349.6,
+        "totalPrivateMb": 166.7,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 115.7,
+            "privateMb": 53,
+            "count": 1,
+            "share": 0.331
+          },
+          {
+            "role": "main",
+            "mb": 103,
+            "privateMb": 75.8,
+            "count": 1,
+            "share": 0.295
+          },
+          {
+            "role": "gpu",
+            "mb": 77.6,
+            "privateMb": 22.2,
+            "count": 1,
+            "share": 0.222
+          },
+          {
+            "role": "utility",
+            "mb": 53.3,
+            "privateMb": 15.7,
+            "count": 1,
+            "share": 0.152
+          }
+        ],
+        "processes": [
+          {
+            "pid": 3448,
+            "parentPid": 19112,
+            "name": "electron.exe",
+            "chromiumType": "renderer",
+            "role": "renderer",
+            "workingSetMb": 115.7,
+            "privateMb": 53,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-cold-W3RM4t\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox …"
+          },
+          {
+            "pid": 19112,
+            "parentPid": 19760,
+            "name": "electron.exe",
+            "chromiumType": null,
+            "role": "main",
+            "workingSetMb": 103,
+            "privateMb": 75.8,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-cold-W3RM4t --remote-debugging-port=57533"
+          },
+          {
+            "pid": 26920,
+            "parentPid": 19112,
+            "name": "electron.exe",
+            "chromiumType": "gpu-process",
+            "role": "gpu",
+            "workingSetMb": 77.6,
+            "privateMb": 22.2,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-cold-W3RM4t\" --gpu-preferences=UAAAAAAAAADgAA…"
+          },
+          {
+            "pid": 13980,
+            "parentPid": 19112,
+            "name": "electron.exe",
+            "chromiumType": "utility",
+            "role": "utility",
+            "workingSetMb": 53.3,
+            "privateMb": 15.7,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+          }
+        ]
+      },
+      "settledTree": null
     },
     {
       "label": "cold-3",
-      "bootedMs": 1437,
-      "firstFrameMs": 1447,
-      "cdpReadyMs": 460,
+      "bootedMs": 1259,
+      "rendererBootMs": 975,
+      "firstFrameMs": 1264,
+      "bootToPaintMs": null,
+      "paintMs": null,
+      "cdpReadyMs": 429,
       "raf": "rafOK",
       "docOpen": null,
-      "workingSetMb": 359.9,
-      "electronProcs": 4
+      "workingSetMb": 358,
+      "privateMb": 164.1,
+      "settledWorkingSetMb": null,
+      "settledPrivateMb": null,
+      "electronProcs": 4,
+      "tree": {
+        "totalWorkingSetMb": 358,
+        "totalPrivateMb": 164.1,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 119,
+            "privateMb": 49.4,
+            "count": 1,
+            "share": 0.332
+          },
+          {
+            "role": "main",
+            "mb": 103.5,
+            "privateMb": 76.9,
+            "count": 1,
+            "share": 0.289
+          },
+          {
+            "role": "gpu",
+            "mb": 82.3,
+            "privateMb": 22.2,
+            "count": 1,
+            "share": 0.23
+          },
+          {
+            "role": "utility",
+            "mb": 53.2,
+            "privateMb": 15.6,
+            "count": 1,
+            "share": 0.149
+          }
+        ],
+        "processes": [
+          {
+            "pid": 26276,
+            "parentPid": 15024,
+            "name": "electron.exe",
+            "chromiumType": "renderer",
+            "role": "renderer",
+            "workingSetMb": 119,
+            "privateMb": 49.4,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-cold-Fe58Em\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox …"
+          },
+          {
+            "pid": 15024,
+            "parentPid": 19760,
+            "name": "electron.exe",
+            "chromiumType": null,
+            "role": "main",
+            "workingSetMb": 103.5,
+            "privateMb": 76.9,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-cold-Fe58Em --remote-debugging-port=60304"
+          },
+          {
+            "pid": 22572,
+            "parentPid": 15024,
+            "name": "electron.exe",
+            "chromiumType": "gpu-process",
+            "role": "gpu",
+            "workingSetMb": 82.3,
+            "privateMb": 22.2,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-cold-Fe58Em\" --gpu-preferences=UAAAAAAAAADgAA…"
+          },
+          {
+            "pid": 24652,
+            "parentPid": 15024,
+            "name": "electron.exe",
+            "chromiumType": "utility",
+            "role": "utility",
+            "workingSetMb": 53.2,
+            "privateMb": 15.6,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+          }
+        ]
+      },
+      "settledTree": null
     }
   ],
   "warm": [
     {
       "label": "warm-1",
-      "bootedMs": 1652,
-      "firstFrameMs": 1660,
-      "cdpReadyMs": 526,
+      "bootedMs": 1174,
+      "rendererBootMs": 928,
+      "firstFrameMs": 1223,
+      "bootToPaintMs": null,
+      "paintMs": null,
+      "cdpReadyMs": 268,
       "raf": "rafOK",
       "docOpen": null,
-      "workingSetMb": 357.3,
-      "electronProcs": 4
+      "workingSetMb": 351,
+      "privateMb": 167.8,
+      "settledWorkingSetMb": null,
+      "settledPrivateMb": null,
+      "electronProcs": 4,
+      "tree": {
+        "totalWorkingSetMb": 351,
+        "totalPrivateMb": 167.8,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 117.4,
+            "privateMb": 54.6,
+            "count": 1,
+            "share": 0.334
+          },
+          {
+            "role": "main",
+            "mb": 102.9,
+            "privateMb": 75.5,
+            "count": 1,
+            "share": 0.293
+          },
+          {
+            "role": "gpu",
+            "mb": 77.5,
+            "privateMb": 22.1,
+            "count": 1,
+            "share": 0.221
+          },
+          {
+            "role": "utility",
+            "mb": 53.2,
+            "privateMb": 15.6,
+            "count": 1,
+            "share": 0.152
+          }
+        ],
+        "processes": [
+          {
+            "pid": 29496,
+            "parentPid": 4528,
+            "name": "electron.exe",
+            "chromiumType": "renderer",
+            "role": "renderer",
+            "workingSetMb": 117.4,
+            "privateMb": 54.6,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-warm-Rm7NHT\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox …"
+          },
+          {
+            "pid": 4528,
+            "parentPid": 19760,
+            "name": "electron.exe",
+            "chromiumType": null,
+            "role": "main",
+            "workingSetMb": 102.9,
+            "privateMb": 75.5,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-warm-Rm7NHT --remote-debugging-port=45459"
+          },
+          {
+            "pid": 29616,
+            "parentPid": 4528,
+            "name": "electron.exe",
+            "chromiumType": "gpu-process",
+            "role": "gpu",
+            "workingSetMb": 77.5,
+            "privateMb": 22.1,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-warm-Rm7NHT\" --gpu-preferences=UAAAAAAAAADgAA…"
+          },
+          {
+            "pid": 21700,
+            "parentPid": 4528,
+            "name": "electron.exe",
+            "chromiumType": "utility",
+            "role": "utility",
+            "workingSetMb": 53.2,
+            "privateMb": 15.6,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+          }
+        ]
+      },
+      "settledTree": null
     },
     {
       "label": "warm-2",
-      "bootedMs": 1574,
-      "firstFrameMs": 1611,
-      "cdpReadyMs": 453,
+      "bootedMs": 1074,
+      "rendererBootMs": 878,
+      "firstFrameMs": 1166,
+      "bootToPaintMs": null,
+      "paintMs": null,
+      "cdpReadyMs": 214,
       "raf": "rafOK",
       "docOpen": null,
-      "workingSetMb": 347.4,
-      "electronProcs": 4
+      "workingSetMb": 349.9,
+      "privateMb": 167.4,
+      "settledWorkingSetMb": null,
+      "settledPrivateMb": null,
+      "electronProcs": 4,
+      "tree": {
+        "totalWorkingSetMb": 349.9,
+        "totalPrivateMb": 167.4,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 115.3,
+            "privateMb": 52.1,
+            "count": 1,
+            "share": 0.33
+          },
+          {
+            "role": "main",
+            "mb": 103.7,
+            "privateMb": 77.4,
+            "count": 1,
+            "share": 0.296
+          },
+          {
+            "role": "gpu",
+            "mb": 77.6,
+            "privateMb": 22.3,
+            "count": 1,
+            "share": 0.222
+          },
+          {
+            "role": "utility",
+            "mb": 53.3,
+            "privateMb": 15.6,
+            "count": 1,
+            "share": 0.152
+          }
+        ],
+        "processes": [
+          {
+            "pid": 29784,
+            "parentPid": 15364,
+            "name": "electron.exe",
+            "chromiumType": "renderer",
+            "role": "renderer",
+            "workingSetMb": 115.3,
+            "privateMb": 52.1,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-warm-Rm7NHT\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox …"
+          },
+          {
+            "pid": 15364,
+            "parentPid": 19760,
+            "name": "electron.exe",
+            "chromiumType": null,
+            "role": "main",
+            "workingSetMb": 103.7,
+            "privateMb": 77.4,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-warm-Rm7NHT --remote-debugging-port=50181"
+          },
+          {
+            "pid": 20628,
+            "parentPid": 15364,
+            "name": "electron.exe",
+            "chromiumType": "gpu-process",
+            "role": "gpu",
+            "workingSetMb": 77.6,
+            "privateMb": 22.3,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-warm-Rm7NHT\" --gpu-preferences=UAAAAAAAAADgAA…"
+          },
+          {
+            "pid": 2940,
+            "parentPid": 15364,
+            "name": "electron.exe",
+            "chromiumType": "utility",
+            "role": "utility",
+            "workingSetMb": 53.3,
+            "privateMb": 15.6,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+          }
+        ]
+      },
+      "settledTree": null
     },
     {
       "label": "warm-3",
-      "bootedMs": 1583,
-      "firstFrameMs": 1614,
-      "cdpReadyMs": 467,
+      "bootedMs": 1142,
+      "rendererBootMs": 898,
+      "firstFrameMs": 1184,
+      "bootToPaintMs": null,
+      "paintMs": null,
+      "cdpReadyMs": 257,
       "raf": "rafOK",
       "docOpen": null,
-      "workingSetMb": 347.5,
-      "electronProcs": 4
+      "workingSetMb": 350.2,
+      "privateMb": 166.1,
+      "settledWorkingSetMb": null,
+      "settledPrivateMb": null,
+      "electronProcs": 4,
+      "tree": {
+        "totalWorkingSetMb": 350.2,
+        "totalPrivateMb": 166.1,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 115.6,
+            "privateMb": 51.2,
+            "count": 1,
+            "share": 0.33
+          },
+          {
+            "role": "main",
+            "mb": 103.9,
+            "privateMb": 77.4,
+            "count": 1,
+            "share": 0.297
+          },
+          {
+            "role": "gpu",
+            "mb": 77.5,
+            "privateMb": 22.1,
+            "count": 1,
+            "share": 0.221
+          },
+          {
+            "role": "utility",
+            "mb": 53.2,
+            "privateMb": 15.4,
+            "count": 1,
+            "share": 0.152
+          }
+        ],
+        "processes": [
+          {
+            "pid": 19104,
+            "parentPid": 10612,
+            "name": "electron.exe",
+            "chromiumType": "renderer",
+            "role": "renderer",
+            "workingSetMb": 115.6,
+            "privateMb": 51.2,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-warm-Rm7NHT\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox …"
+          },
+          {
+            "pid": 10612,
+            "parentPid": 19760,
+            "name": "electron.exe",
+            "chromiumType": null,
+            "role": "main",
+            "workingSetMb": 103.9,
+            "privateMb": 77.4,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-warm-Rm7NHT --remote-debugging-port=56625"
+          },
+          {
+            "pid": 10884,
+            "parentPid": 10612,
+            "name": "electron.exe",
+            "chromiumType": "gpu-process",
+            "role": "gpu",
+            "workingSetMb": 77.5,
+            "privateMb": 22.1,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-warm-Rm7NHT\" --gpu-preferences=UAAAAAAAAADgAA…"
+          },
+          {
+            "pid": 23296,
+            "parentPid": 10612,
+            "name": "electron.exe",
+            "chromiumType": "utility",
+            "role": "utility",
+            "workingSetMb": 53.2,
+            "privateMb": 15.4,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+          }
+        ]
+      },
+      "settledTree": null
     }
   ],
   "large": [
     {
       "label": "large-1",
-      "bootedMs": 1550,
-      "firstFrameMs": 1556,
-      "cdpReadyMs": 467,
-      "raf": "rafOK",
+      "bootedMs": 1146,
+      "rendererBootMs": 921,
+      "firstFrameMs": null,
+      "bootToPaintMs": 197,
+      "paintMs": 1343,
+      "cdpReadyMs": 241,
+      "raf": null,
       "docOpen": {
         "pages": 300,
-        "name": "aipdf-perf-300p.pdf",
+        "name": "text-300p.pdf",
         "painted": true,
-        "ms": 6,
-        "inkPixels": 11609,
+        "inkPixels": 360000,
         "canvas": [
           1317,
           1864
+        ],
+        "paintError": null,
+        "jsHeap": {
+          "usedJsHeapMb": 16.1,
+          "totalJsHeapMb": 25.6
+        }
+      },
+      "workingSetMb": 486.3,
+      "privateMb": 263.3,
+      "settledWorkingSetMb": 470.8,
+      "settledPrivateMb": 263.8,
+      "electronProcs": 4,
+      "tree": {
+        "totalWorkingSetMb": 486.3,
+        "totalPrivateMb": 263.3,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 233.4,
+            "privateMb": 151,
+            "count": 1,
+            "share": 0.48
+          },
+          {
+            "role": "main",
+            "mb": 107.1,
+            "privateMb": 74.1,
+            "count": 1,
+            "share": 0.22
+          },
+          {
+            "role": "gpu",
+            "mb": 92.7,
+            "privateMb": 22.7,
+            "count": 1,
+            "share": 0.191
+          },
+          {
+            "role": "utility",
+            "mb": 53.1,
+            "privateMb": 15.5,
+            "count": 1,
+            "share": 0.109
+          }
+        ],
+        "processes": [
+          {
+            "pid": 11692,
+            "parentPid": 28580,
+            "name": "electron.exe",
+            "chromiumType": "renderer",
+            "role": "renderer",
+            "workingSetMb": 233.4,
+            "privateMb": 151,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-doc-Msh3Hc\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox -…"
+          },
+          {
+            "pid": 28580,
+            "parentPid": 19760,
+            "name": "electron.exe",
+            "chromiumType": null,
+            "role": "main",
+            "workingSetMb": 107.1,
+            "privateMb": 74.1,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-doc-Msh3Hc C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fixtures\\text-300p.pdf --r…"
+          },
+          {
+            "pid": 12280,
+            "parentPid": 28580,
+            "name": "electron.exe",
+            "chromiumType": "gpu-process",
+            "role": "gpu",
+            "workingSetMb": 92.7,
+            "privateMb": 22.7,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-doc-Msh3Hc\" --gpu-preferences=UAAAAAAAAADgAAA…"
+          },
+          {
+            "pid": 11224,
+            "parentPid": 28580,
+            "name": "electron.exe",
+            "chromiumType": "utility",
+            "role": "utility",
+            "workingSetMb": 53.1,
+            "privateMb": 15.5,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+          }
         ]
       },
-      "workingSetMb": 493,
-      "electronProcs": 4
+      "settledTree": {
+        "totalWorkingSetMb": 470.8,
+        "totalPrivateMb": 263.8,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 218.3,
+            "privateMb": 151,
+            "count": 1,
+            "share": 0.464
+          },
+          {
+            "role": "main",
+            "mb": 106.5,
+            "privateMb": 74.4,
+            "count": 1,
+            "share": 0.226
+          },
+          {
+            "role": "gpu",
+            "mb": 92.8,
+            "privateMb": 22.7,
+            "count": 1,
+            "share": 0.197
+          },
+          {
+            "role": "utility",
+            "mb": 53.2,
+            "privateMb": 15.7,
+            "count": 1,
+            "share": 0.113
+          }
+        ],
+        "processes": [
+          {
+            "pid": 11692,
+            "parentPid": 28580,
+            "name": "electron.exe",
+            "chromiumType": "renderer",
+            "role": "renderer",
+            "workingSetMb": 218.3,
+            "privateMb": 151,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-doc-Msh3Hc\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox -…"
+          },
+          {
+            "pid": 28580,
+            "parentPid": 19760,
+            "name": "electron.exe",
+            "chromiumType": null,
+            "role": "main",
+            "workingSetMb": 106.5,
+            "privateMb": 74.4,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-doc-Msh3Hc C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fixtures\\text-300p.pdf --r…"
+          },
+          {
+            "pid": 12280,
+            "parentPid": 28580,
+            "name": "electron.exe",
+            "chromiumType": "gpu-process",
+            "role": "gpu",
+            "workingSetMb": 92.8,
+            "privateMb": 22.7,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-doc-Msh3Hc\" --gpu-preferences=UAAAAAAAAADgAAA…"
+          },
+          {
+            "pid": 11224,
+            "parentPid": 28580,
+            "name": "electron.exe",
+            "chromiumType": "utility",
+            "role": "utility",
+            "workingSetMb": 53.2,
+            "privateMb": 15.7,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+          }
+        ]
+      }
     },
     {
       "label": "large-2",
-      "bootedMs": 1563,
-      "firstFrameMs": 1567,
-      "cdpReadyMs": 474,
-      "raf": "rafOK",
+      "bootedMs": 731,
+      "rendererBootMs": 553,
+      "firstFrameMs": null,
+      "bootToPaintMs": 265,
+      "paintMs": 996,
+      "cdpReadyMs": 221,
+      "raf": null,
       "docOpen": {
         "pages": 300,
-        "name": "aipdf-perf-300p.pdf",
+        "name": "text-300p.pdf",
         "painted": true,
-        "ms": 5,
-        "inkPixels": 11609,
+        "inkPixels": 360000,
         "canvas": [
           1317,
           1864
+        ],
+        "paintError": null,
+        "jsHeap": {
+          "usedJsHeapMb": 16.3,
+          "totalJsHeapMb": 25.6
+        }
+      },
+      "workingSetMb": 500.6,
+      "privateMb": 261.7,
+      "settledWorkingSetMb": 478.8,
+      "settledPrivateMb": 261.8,
+      "electronProcs": 4,
+      "tree": {
+        "totalWorkingSetMb": 500.6,
+        "totalPrivateMb": 261.7,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 239.5,
+            "privateMb": 149.5,
+            "count": 1,
+            "share": 0.478
+          },
+          {
+            "role": "main",
+            "mb": 108.2,
+            "privateMb": 73.8,
+            "count": 1,
+            "share": 0.216
+          },
+          {
+            "role": "gpu",
+            "mb": 97.5,
+            "privateMb": 22.9,
+            "count": 1,
+            "share": 0.195
+          },
+          {
+            "role": "utility",
+            "mb": 55.4,
+            "privateMb": 15.5,
+            "count": 1,
+            "share": 0.111
+          }
+        ],
+        "processes": [
+          {
+            "pid": 22644,
+            "parentPid": 15740,
+            "name": "electron.exe",
+            "chromiumType": "renderer",
+            "role": "renderer",
+            "workingSetMb": 239.5,
+            "privateMb": 149.5,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-doc-0x1Wx9\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox -…"
+          },
+          {
+            "pid": 15740,
+            "parentPid": 19760,
+            "name": "electron.exe",
+            "chromiumType": null,
+            "role": "main",
+            "workingSetMb": 108.2,
+            "privateMb": 73.8,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-doc-0x1Wx9 C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fixtures\\text-300p.pdf --r…"
+          },
+          {
+            "pid": 4156,
+            "parentPid": 15740,
+            "name": "electron.exe",
+            "chromiumType": "gpu-process",
+            "role": "gpu",
+            "workingSetMb": 97.5,
+            "privateMb": 22.9,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-doc-0x1Wx9\" --gpu-preferences=UAAAAAAAAADgAAA…"
+          },
+          {
+            "pid": 19092,
+            "parentPid": 15740,
+            "name": "electron.exe",
+            "chromiumType": "utility",
+            "role": "utility",
+            "workingSetMb": 55.4,
+            "privateMb": 15.5,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+          }
         ]
       },
-      "workingSetMb": 491.6,
-      "electronProcs": 4
+      "settledTree": {
+        "totalWorkingSetMb": 478.8,
+        "totalPrivateMb": 261.8,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 218.1,
+            "privateMb": 149.5,
+            "count": 1,
+            "share": 0.456
+          },
+          {
+            "role": "main",
+            "mb": 107.6,
+            "privateMb": 73.7,
+            "count": 1,
+            "share": 0.225
+          },
+          {
+            "role": "gpu",
+            "mb": 97.5,
+            "privateMb": 22.9,
+            "count": 1,
+            "share": 0.204
+          },
+          {
+            "role": "utility",
+            "mb": 55.6,
+            "privateMb": 15.7,
+            "count": 1,
+            "share": 0.116
+          }
+        ],
+        "processes": [
+          {
+            "pid": 22644,
+            "parentPid": 15740,
+            "name": "electron.exe",
+            "chromiumType": "renderer",
+            "role": "renderer",
+            "workingSetMb": 218.1,
+            "privateMb": 149.5,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-doc-0x1Wx9\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox -…"
+          },
+          {
+            "pid": 15740,
+            "parentPid": 19760,
+            "name": "electron.exe",
+            "chromiumType": null,
+            "role": "main",
+            "workingSetMb": 107.6,
+            "privateMb": 73.7,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-doc-0x1Wx9 C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fixtures\\text-300p.pdf --r…"
+          },
+          {
+            "pid": 4156,
+            "parentPid": 15740,
+            "name": "electron.exe",
+            "chromiumType": "gpu-process",
+            "role": "gpu",
+            "workingSetMb": 97.5,
+            "privateMb": 22.9,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-doc-0x1Wx9\" --gpu-preferences=UAAAAAAAAADgAAA…"
+          },
+          {
+            "pid": 19092,
+            "parentPid": 15740,
+            "name": "electron.exe",
+            "chromiumType": "utility",
+            "role": "utility",
+            "workingSetMb": 55.6,
+            "privateMb": 15.7,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+          }
+        ]
+      }
     }
   ],
+  "imageOpen": [
+    {
+      "label": "image-1",
+      "bootedMs": 750,
+      "rendererBootMs": 568,
+      "firstFrameMs": null,
+      "bootToPaintMs": 1308,
+      "paintMs": 2058,
+      "cdpReadyMs": 224,
+      "raf": null,
+      "docOpen": {
+        "pages": 300,
+        "name": "image-300p.pdf",
+        "painted": true,
+        "inkPixels": 360000,
+        "canvas": [
+          1317,
+          1864
+        ],
+        "paintError": null,
+        "jsHeap": {
+          "usedJsHeapMb": 294.3,
+          "totalJsHeapMb": 298.5
+        }
+      },
+      "workingSetMb": 949,
+      "privateMb": 740.1,
+      "settledWorkingSetMb": 2138.4,
+      "settledPrivateMb": 1950.7,
+      "electronProcs": 4,
+      "tree": {
+        "totalWorkingSetMb": 949,
+        "totalPrivateMb": 740.1,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 502.6,
+            "privateMb": 435.1,
+            "count": 1,
+            "share": 0.53
+          },
+          {
+            "role": "main",
+            "mb": 299,
+            "privateMb": 265.8,
+            "count": 1,
+            "share": 0.315
+          },
+          {
+            "role": "gpu",
+            "mb": 92,
+            "privateMb": 23.7,
+            "count": 1,
+            "share": 0.097
+          },
+          {
+            "role": "utility",
+            "mb": 55.4,
+            "privateMb": 15.5,
+            "count": 1,
+            "share": 0.058
+          }
+        ],
+        "processes": [
+          {
+            "pid": 7988,
+            "parentPid": 28860,
+            "name": "electron.exe",
+            "chromiumType": "renderer",
+            "role": "renderer",
+            "workingSetMb": 502.6,
+            "privateMb": 435.1,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-img-FR6TfZ\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox -…"
+          },
+          {
+            "pid": 28860,
+            "parentPid": 19760,
+            "name": "electron.exe",
+            "chromiumType": null,
+            "role": "main",
+            "workingSetMb": 299,
+            "privateMb": 265.8,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-img-FR6TfZ C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fixtures\\image-300p.pdf --…"
+          },
+          {
+            "pid": 13440,
+            "parentPid": 28860,
+            "name": "electron.exe",
+            "chromiumType": "gpu-process",
+            "role": "gpu",
+            "workingSetMb": 92,
+            "privateMb": 23.7,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-img-FR6TfZ\" --gpu-preferences=UAAAAAAAAADgAAA…"
+          },
+          {
+            "pid": 13980,
+            "parentPid": 28860,
+            "name": "electron.exe",
+            "chromiumType": "utility",
+            "role": "utility",
+            "workingSetMb": 55.4,
+            "privateMb": 15.5,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+          }
+        ]
+      },
+      "settledTree": {
+        "totalWorkingSetMb": 2138.4,
+        "totalPrivateMb": 1950.7,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 1691.1,
+            "privateMb": 1645.3,
+            "count": 1,
+            "share": 0.791
+          },
+          {
+            "role": "main",
+            "mb": 299.5,
+            "privateMb": 265.9,
+            "count": 1,
+            "share": 0.14
+          },
+          {
+            "role": "gpu",
+            "mb": 92,
+            "privateMb": 23.7,
+            "count": 1,
+            "share": 0.043
+          },
+          {
+            "role": "utility",
+            "mb": 55.8,
+            "privateMb": 15.8,
+            "count": 1,
+            "share": 0.026
+          }
+        ],
+        "processes": [
+          {
+            "pid": 7988,
+            "parentPid": 28860,
+            "name": "electron.exe",
+            "chromiumType": "renderer",
+            "role": "renderer",
+            "workingSetMb": 1691.1,
+            "privateMb": 1645.3,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-img-FR6TfZ\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox -…"
+          },
+          {
+            "pid": 28860,
+            "parentPid": 19760,
+            "name": "electron.exe",
+            "chromiumType": null,
+            "role": "main",
+            "workingSetMb": 299.5,
+            "privateMb": 265.9,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-img-FR6TfZ C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fixtures\\image-300p.pdf --…"
+          },
+          {
+            "pid": 13440,
+            "parentPid": 28860,
+            "name": "electron.exe",
+            "chromiumType": "gpu-process",
+            "role": "gpu",
+            "workingSetMb": 92,
+            "privateMb": 23.7,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-img-FR6TfZ\" --gpu-preferences=UAAAAAAAAADgAAA…"
+          },
+          {
+            "pid": 13980,
+            "parentPid": 28860,
+            "name": "electron.exe",
+            "chromiumType": "utility",
+            "role": "utility",
+            "workingSetMb": 55.8,
+            "privateMb": 15.8,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+          }
+        ]
+      }
+    },
+    {
+      "label": "image-2",
+      "bootedMs": 1416,
+      "rendererBootMs": 1215,
+      "firstFrameMs": null,
+      "bootToPaintMs": 1468,
+      "paintMs": 2884,
+      "cdpReadyMs": 224,
+      "raf": null,
+      "docOpen": {
+        "pages": 300,
+        "name": "image-300p.pdf",
+        "painted": true,
+        "inkPixels": 360000,
+        "canvas": [
+          1317,
+          1864
+        ],
+        "paintError": null,
+        "jsHeap": {
+          "usedJsHeapMb": 105.8,
+          "totalJsHeapMb": 110.8
+        }
+      },
+      "workingSetMb": 1042.7,
+      "privateMb": 749.9,
+      "settledWorkingSetMb": 2265.5,
+      "settledPrivateMb": 1996.6,
+      "electronProcs": 4,
+      "tree": {
+        "totalWorkingSetMb": 1042.7,
+        "totalPrivateMb": 749.9,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 529.6,
+            "privateMb": 448.3,
+            "count": 1,
+            "share": 0.508
+          },
+          {
+            "role": "main",
+            "mb": 316.3,
+            "privateMb": 263.2,
+            "count": 1,
+            "share": 0.303
+          },
+          {
+            "role": "gpu",
+            "mb": 118.2,
+            "privateMb": 22.8,
+            "count": 1,
+            "share": 0.113
+          },
+          {
+            "role": "utility",
+            "mb": 78.6,
+            "privateMb": 15.6,
+            "count": 1,
+            "share": 0.075
+          }
+        ],
+        "processes": [
+          {
+            "pid": 19556,
+            "parentPid": 21704,
+            "name": "electron.exe",
+            "chromiumType": "renderer",
+            "role": "renderer",
+            "workingSetMb": 529.6,
+            "privateMb": 448.3,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-img-9rBZg4\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox -…"
+          },
+          {
+            "pid": 21704,
+            "parentPid": 19760,
+            "name": "electron.exe",
+            "chromiumType": null,
+            "role": "main",
+            "workingSetMb": 316.3,
+            "privateMb": 263.2,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-img-9rBZg4 C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fixtures\\image-300p.pdf --…"
+          },
+          {
+            "pid": 12248,
+            "parentPid": 21704,
+            "name": "electron.exe",
+            "chromiumType": "gpu-process",
+            "role": "gpu",
+            "workingSetMb": 118.2,
+            "privateMb": 22.8,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-img-9rBZg4\" --gpu-preferences=UAAAAAAAAADgAAA…"
+          },
+          {
+            "pid": 31208,
+            "parentPid": 21704,
+            "name": "electron.exe",
+            "chromiumType": "utility",
+            "role": "utility",
+            "workingSetMb": 78.6,
+            "privateMb": 15.6,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+          }
+        ]
+      },
+      "settledTree": {
+        "totalWorkingSetMb": 2265.5,
+        "totalPrivateMb": 1996.6,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 1751.8,
+            "privateMb": 1694.7,
+            "count": 1,
+            "share": 0.773
+          },
+          {
+            "role": "main",
+            "mb": 316.7,
+            "privateMb": 263.3,
+            "count": 1,
+            "share": 0.14
+          },
+          {
+            "role": "gpu",
+            "mb": 118.2,
+            "privateMb": 22.8,
+            "count": 1,
+            "share": 0.052
+          },
+          {
+            "role": "utility",
+            "mb": 78.8,
+            "privateMb": 15.8,
+            "count": 1,
+            "share": 0.035
+          }
+        ],
+        "processes": [
+          {
+            "pid": 19556,
+            "parentPid": 21704,
+            "name": "electron.exe",
+            "chromiumType": "renderer",
+            "role": "renderer",
+            "workingSetMb": 1751.8,
+            "privateMb": 1694.7,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-img-9rBZg4\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox -…"
+          },
+          {
+            "pid": 21704,
+            "parentPid": 19760,
+            "name": "electron.exe",
+            "chromiumType": null,
+            "role": "main",
+            "workingSetMb": 316.7,
+            "privateMb": 263.3,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-img-9rBZg4 C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fixtures\\image-300p.pdf --…"
+          },
+          {
+            "pid": 12248,
+            "parentPid": 21704,
+            "name": "electron.exe",
+            "chromiumType": "gpu-process",
+            "role": "gpu",
+            "workingSetMb": 118.2,
+            "privateMb": 22.8,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-img-9rBZg4\" --gpu-preferences=UAAAAAAAAADgAAA…"
+          },
+          {
+            "pid": 31208,
+            "parentPid": 21704,
+            "name": "electron.exe",
+            "chromiumType": "utility",
+            "role": "utility",
+            "workingSetMb": 78.8,
+            "privateMb": 15.8,
+            "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+            "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+          }
+        ]
+      }
+    }
+  ],
+  "footprint": {
+    "baseline": {
+      "label": "baseline (no extra switches)",
+      "idleWorkingSetMbMedian": 350.6,
+      "idlePrivateMbMedian": 166.4,
+      "roles": [
+        {
+          "role": "renderer",
+          "mb": 116.6,
+          "privateMb": 51.7,
+          "share": 0.332,
+          "count": 1
+        },
+        {
+          "role": "main",
+          "mb": 103.5,
+          "privateMb": 76.6,
+          "share": 0.294,
+          "count": 1
+        },
+        {
+          "role": "gpu",
+          "mb": 77.6,
+          "privateMb": 22.2,
+          "share": 0.222,
+          "count": 1
+        },
+        {
+          "role": "utility",
+          "mb": 53.2,
+          "privateMb": 15.6,
+          "share": 0.152,
+          "count": 1
+        }
+      ],
+      "note": "the idle tree of the shipped app — the number the >= 25% target is measured against"
+    },
+    "candidates": [
+      {
+        "label": "baseline",
+        "switches": [],
+        "idleWorkingSetMbMedian": 399.4,
+        "idlePrivateMbMedian": 164.9,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 123.9,
+            "privateMb": 50.6,
+            "share": 0.313,
+            "count": 1
+          },
+          {
+            "role": "main",
+            "mb": 114.4,
+            "privateMb": 76.5,
+            "share": 0.287,
+            "count": 1
+          },
+          {
+            "role": "gpu",
+            "mb": 95.3,
+            "privateMb": 22.2,
+            "share": 0.238,
+            "count": 1
+          },
+          {
+            "role": "utility",
+            "mb": 65.9,
+            "privateMb": 15.6,
+            "share": 0.163,
+            "count": 1
+          }
+        ],
+        "deltaPct": 13.9,
+        "runs": [
+          {
+            "label": "baseline-1",
+            "bootedMs": 883,
+            "rendererBootMs": 685,
+            "firstFrameMs": 946,
+            "bootToPaintMs": null,
+            "paintMs": null,
+            "cdpReadyMs": 224,
+            "raf": "rafOK",
+            "docOpen": null,
+            "workingSetMb": 440.2,
+            "privateMb": 166.4,
+            "settledWorkingSetMb": null,
+            "settledPrivateMb": null,
+            "electronProcs": 4,
+            "tree": {
+              "totalWorkingSetMb": 440.2,
+              "totalPrivateMb": 166.4,
+              "procs": 4,
+              "roles": [
+                {
+                  "role": "renderer",
+                  "mb": 128.1,
+                  "privateMb": 52.2,
+                  "count": 1,
+                  "share": 0.291
+                },
+                {
+                  "role": "main",
+                  "mb": 125.2,
+                  "privateMb": 76.4,
+                  "count": 1,
+                  "share": 0.284
+                },
+                {
+                  "role": "gpu",
+                  "mb": 108.3,
+                  "privateMb": 22.1,
+                  "count": 1,
+                  "share": 0.246
+                },
+                {
+                  "role": "utility",
+                  "mb": 78.6,
+                  "privateMb": 15.7,
+                  "count": 1,
+                  "share": 0.179
+                }
+              ],
+              "processes": [
+                {
+                  "pid": 2300,
+                  "parentPid": 5360,
+                  "name": "electron.exe",
+                  "chromiumType": "renderer",
+                  "role": "renderer",
+                  "workingSetMb": 128.1,
+                  "privateMb": 52.2,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-vz4ysm\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox --…"
+                },
+                {
+                  "pid": 5360,
+                  "parentPid": 19760,
+                  "name": "electron.exe",
+                  "chromiumType": null,
+                  "role": "main",
+                  "workingSetMb": 125.2,
+                  "privateMb": 76.4,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-vz4ysm --remote-debugging-port=23092"
+                },
+                {
+                  "pid": 16236,
+                  "parentPid": 5360,
+                  "name": "electron.exe",
+                  "chromiumType": "gpu-process",
+                  "role": "gpu",
+                  "workingSetMb": 108.3,
+                  "privateMb": 22.1,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-vz4ysm\" --gpu-preferences=UAAAAAAAAADgAAAE…"
+                },
+                {
+                  "pid": 14120,
+                  "parentPid": 5360,
+                  "name": "electron.exe",
+                  "chromiumType": "utility",
+                  "role": "utility",
+                  "workingSetMb": 78.6,
+                  "privateMb": 15.7,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+                }
+              ]
+            },
+            "settledTree": null
+          },
+          {
+            "label": "baseline-2",
+            "bootedMs": 1221,
+            "rendererBootMs": 974,
+            "firstFrameMs": 1229,
+            "bootToPaintMs": null,
+            "paintMs": null,
+            "cdpReadyMs": 264,
+            "raf": "rafOK",
+            "docOpen": null,
+            "workingSetMb": 358.6,
+            "privateMb": 163.3,
+            "settledWorkingSetMb": null,
+            "settledPrivateMb": null,
+            "electronProcs": 4,
+            "tree": {
+              "totalWorkingSetMb": 358.6,
+              "totalPrivateMb": 163.3,
+              "procs": 4,
+              "roles": [
+                {
+                  "role": "renderer",
+                  "mb": 119.6,
+                  "privateMb": 49,
+                  "count": 1,
+                  "share": 0.334
+                },
+                {
+                  "role": "main",
+                  "mb": 103.5,
+                  "privateMb": 76.5,
+                  "count": 1,
+                  "share": 0.289
+                },
+                {
+                  "role": "gpu",
+                  "mb": 82.3,
+                  "privateMb": 22.3,
+                  "count": 1,
+                  "share": 0.23
+                },
+                {
+                  "role": "utility",
+                  "mb": 53.2,
+                  "privateMb": 15.5,
+                  "count": 1,
+                  "share": 0.148
+                }
+              ],
+              "processes": [
+                {
+                  "pid": 5668,
+                  "parentPid": 18180,
+                  "name": "electron.exe",
+                  "chromiumType": "renderer",
+                  "role": "renderer",
+                  "workingSetMb": 119.6,
+                  "privateMb": 49,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-Yx4iNA\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox --…"
+                },
+                {
+                  "pid": 18180,
+                  "parentPid": 19760,
+                  "name": "electron.exe",
+                  "chromiumType": null,
+                  "role": "main",
+                  "workingSetMb": 103.5,
+                  "privateMb": 76.5,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-Yx4iNA --remote-debugging-port=43336"
+                },
+                {
+                  "pid": 25816,
+                  "parentPid": 18180,
+                  "name": "electron.exe",
+                  "chromiumType": "gpu-process",
+                  "role": "gpu",
+                  "workingSetMb": 82.3,
+                  "privateMb": 22.3,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-Yx4iNA\" --gpu-preferences=UAAAAAAAAADgAAAE…"
+                },
+                {
+                  "pid": 12200,
+                  "parentPid": 18180,
+                  "name": "electron.exe",
+                  "chromiumType": "utility",
+                  "role": "utility",
+                  "workingSetMb": 53.2,
+                  "privateMb": 15.5,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+                }
+              ]
+            },
+            "settledTree": null
+          }
+        ]
+      },
+      {
+        "label": "disable-gpu",
+        "switches": [
+          "--disable-gpu"
+        ],
+        "idleWorkingSetMbMedian": 359.5,
+        "idlePrivateMbMedian": 165.1,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 120,
+            "privateMb": 50.7,
+            "share": 0.334,
+            "count": 1
+          },
+          {
+            "role": "main",
+            "mb": 103.5,
+            "privateMb": 76.4,
+            "share": 0.288,
+            "count": 1
+          },
+          {
+            "role": "gpu",
+            "mb": 82.6,
+            "privateMb": 22.3,
+            "share": 0.23,
+            "count": 1
+          },
+          {
+            "role": "utility",
+            "mb": 53.4,
+            "privateMb": 15.8,
+            "share": 0.149,
+            "count": 1
+          }
+        ],
+        "deltaPct": 2.5,
+        "runs": [
+          {
+            "label": "disable-gpu-1",
+            "bootedMs": 1366,
+            "rendererBootMs": 1182,
+            "firstFrameMs": 1393,
+            "bootToPaintMs": null,
+            "paintMs": null,
+            "cdpReadyMs": 225,
+            "raf": "rafOK",
+            "docOpen": null,
+            "workingSetMb": 359.8,
+            "privateMb": 165.5,
+            "settledWorkingSetMb": null,
+            "settledPrivateMb": null,
+            "electronProcs": 4,
+            "tree": {
+              "totalWorkingSetMb": 359.8,
+              "totalPrivateMb": 165.5,
+              "procs": 4,
+              "roles": [
+                {
+                  "role": "renderer",
+                  "mb": 120.5,
+                  "privateMb": 51.6,
+                  "count": 1,
+                  "share": 0.335
+                },
+                {
+                  "role": "main",
+                  "mb": 103,
+                  "privateMb": 76,
+                  "count": 1,
+                  "share": 0.286
+                },
+                {
+                  "role": "gpu",
+                  "mb": 82.9,
+                  "privateMb": 22.2,
+                  "count": 1,
+                  "share": 0.23
+                },
+                {
+                  "role": "utility",
+                  "mb": 53.4,
+                  "privateMb": 15.7,
+                  "count": 1,
+                  "share": 0.148
+                }
+              ],
+              "processes": [
+                {
+                  "pid": 8984,
+                  "parentPid": 23972,
+                  "name": "electron.exe",
+                  "chromiumType": "renderer",
+                  "role": "renderer",
+                  "workingSetMb": 120.5,
+                  "privateMb": 51.6,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-J2tRmj\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox --…"
+                },
+                {
+                  "pid": 23972,
+                  "parentPid": 19760,
+                  "name": "electron.exe",
+                  "chromiumType": null,
+                  "role": "main",
+                  "workingSetMb": 103,
+                  "privateMb": 76,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-J2tRmj --disable-gpu --remote-debugging-port=48331"
+                },
+                {
+                  "pid": 4896,
+                  "parentPid": 23972,
+                  "name": "electron.exe",
+                  "chromiumType": "gpu-process",
+                  "role": "gpu",
+                  "workingSetMb": 82.9,
+                  "privateMb": 22.2,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-J2tRmj\" --gpu-preferences=UAAAAAAAAADgAAAE…"
+                },
+                {
+                  "pid": 8836,
+                  "parentPid": 23972,
+                  "name": "electron.exe",
+                  "chromiumType": "utility",
+                  "role": "utility",
+                  "workingSetMb": 53.4,
+                  "privateMb": 15.7,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+                }
+              ]
+            },
+            "settledTree": null
+          },
+          {
+            "label": "disable-gpu-2",
+            "bootedMs": 1214,
+            "rendererBootMs": 998,
+            "firstFrameMs": 1222,
+            "bootToPaintMs": null,
+            "paintMs": null,
+            "cdpReadyMs": 231,
+            "raf": "rafOK",
+            "docOpen": null,
+            "workingSetMb": 359.2,
+            "privateMb": 164.6,
+            "settledWorkingSetMb": null,
+            "settledPrivateMb": null,
+            "electronProcs": 4,
+            "tree": {
+              "totalWorkingSetMb": 359.2,
+              "totalPrivateMb": 164.6,
+              "procs": 4,
+              "roles": [
+                {
+                  "role": "renderer",
+                  "mb": 119.5,
+                  "privateMb": 49.8,
+                  "count": 1,
+                  "share": 0.333
+                },
+                {
+                  "role": "main",
+                  "mb": 104,
+                  "privateMb": 76.7,
+                  "count": 1,
+                  "share": 0.29
+                },
+                {
+                  "role": "gpu",
+                  "mb": 82.3,
+                  "privateMb": 22.3,
+                  "count": 1,
+                  "share": 0.229
+                },
+                {
+                  "role": "utility",
+                  "mb": 53.4,
+                  "privateMb": 15.8,
+                  "count": 1,
+                  "share": 0.149
+                }
+              ],
+              "processes": [
+                {
+                  "pid": 14284,
+                  "parentPid": 27304,
+                  "name": "electron.exe",
+                  "chromiumType": "renderer",
+                  "role": "renderer",
+                  "workingSetMb": 119.5,
+                  "privateMb": 49.8,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-tCTPMY\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox --…"
+                },
+                {
+                  "pid": 27304,
+                  "parentPid": 19760,
+                  "name": "electron.exe",
+                  "chromiumType": null,
+                  "role": "main",
+                  "workingSetMb": 104,
+                  "privateMb": 76.7,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-tCTPMY --disable-gpu --remote-debugging-port=40357"
+                },
+                {
+                  "pid": 17088,
+                  "parentPid": 27304,
+                  "name": "electron.exe",
+                  "chromiumType": "gpu-process",
+                  "role": "gpu",
+                  "workingSetMb": 82.3,
+                  "privateMb": 22.3,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-tCTPMY\" --gpu-preferences=UAAAAAAAAADgAAAE…"
+                },
+                {
+                  "pid": 11652,
+                  "parentPid": 27304,
+                  "name": "electron.exe",
+                  "chromiumType": "utility",
+                  "role": "utility",
+                  "workingSetMb": 53.4,
+                  "privateMb": 15.8,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+                }
+              ]
+            },
+            "settledTree": null
+          }
+        ]
+      },
+      {
+        "label": "disable-gpu-compositing",
+        "switches": [
+          "--disable-gpu",
+          "--disable-gpu-compositing",
+          "--disable-software-rasterizer"
+        ],
+        "idleWorkingSetMbMedian": 343.9,
+        "idlePrivateMbMedian": 155.1,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 119.9,
+            "privateMb": 49.7,
+            "share": 0.349,
+            "count": 1
+          },
+          {
+            "role": "main",
+            "mb": 103.5,
+            "privateMb": 76.4,
+            "share": 0.301,
+            "count": 1
+          },
+          {
+            "role": "gpu",
+            "mb": 67.3,
+            "privateMb": 13.4,
+            "share": 0.196,
+            "count": 1
+          },
+          {
+            "role": "utility",
+            "mb": 53.3,
+            "privateMb": 15.6,
+            "share": 0.155,
+            "count": 1
+          }
+        ],
+        "deltaPct": -1.9,
+        "runs": [
+          {
+            "label": "disable-gpu-compositing-1",
+            "bootedMs": 644,
+            "rendererBootMs": 452,
+            "firstFrameMs": 649,
+            "bootToPaintMs": null,
+            "paintMs": null,
+            "cdpReadyMs": 217,
+            "raf": "rafOK",
+            "docOpen": null,
+            "workingSetMb": 343.6,
+            "privateMb": 155.1,
+            "settledWorkingSetMb": null,
+            "settledPrivateMb": null,
+            "electronProcs": 4,
+            "tree": {
+              "totalWorkingSetMb": 343.6,
+              "totalPrivateMb": 155.1,
+              "procs": 4,
+              "roles": [
+                {
+                  "role": "renderer",
+                  "mb": 119.9,
+                  "privateMb": 50,
+                  "count": 1,
+                  "share": 0.349
+                },
+                {
+                  "role": "main",
+                  "mb": 103.1,
+                  "privateMb": 76.3,
+                  "count": 1,
+                  "share": 0.3
+                },
+                {
+                  "role": "gpu",
+                  "mb": 67.3,
+                  "privateMb": 13.3,
+                  "count": 1,
+                  "share": 0.196
+                },
+                {
+                  "role": "utility",
+                  "mb": 53.3,
+                  "privateMb": 15.5,
+                  "count": 1,
+                  "share": 0.155
+                }
+              ],
+              "processes": [
+                {
+                  "pid": 28856,
+                  "parentPid": 29912,
+                  "name": "electron.exe",
+                  "chromiumType": "renderer",
+                  "role": "renderer",
+                  "workingSetMb": 119.9,
+                  "privateMb": 50,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-nTsNDz\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox --…"
+                },
+                {
+                  "pid": 29912,
+                  "parentPid": 19760,
+                  "name": "electron.exe",
+                  "chromiumType": null,
+                  "role": "main",
+                  "workingSetMb": 103.1,
+                  "privateMb": 76.3,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-nTsNDz --disable-gpu --disable-gpu-compositing --disable-software-rasterizer --rem…"
+                },
+                {
+                  "pid": 15584,
+                  "parentPid": 29912,
+                  "name": "electron.exe",
+                  "chromiumType": "gpu-process",
+                  "role": "gpu",
+                  "workingSetMb": 67.3,
+                  "privateMb": 13.3,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-nTsNDz\" --gpu-preferences=UAAAAAAAAADgAQAE…"
+                },
+                {
+                  "pid": 29252,
+                  "parentPid": 29912,
+                  "name": "electron.exe",
+                  "chromiumType": "utility",
+                  "role": "utility",
+                  "workingSetMb": 53.3,
+                  "privateMb": 15.5,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+                }
+              ]
+            },
+            "settledTree": null
+          },
+          {
+            "label": "disable-gpu-compositing-2",
+            "bootedMs": 571,
+            "rendererBootMs": 374,
+            "firstFrameMs": 579,
+            "bootToPaintMs": null,
+            "paintMs": null,
+            "cdpReadyMs": 214,
+            "raf": "rafOK",
+            "docOpen": null,
+            "workingSetMb": 344.2,
+            "privateMb": 155.1,
+            "settledWorkingSetMb": null,
+            "settledPrivateMb": null,
+            "electronProcs": 4,
+            "tree": {
+              "totalWorkingSetMb": 344.2,
+              "totalPrivateMb": 155.1,
+              "procs": 4,
+              "roles": [
+                {
+                  "role": "renderer",
+                  "mb": 119.9,
+                  "privateMb": 49.4,
+                  "count": 1,
+                  "share": 0.348
+                },
+                {
+                  "role": "main",
+                  "mb": 103.8,
+                  "privateMb": 76.6,
+                  "count": 1,
+                  "share": 0.302
+                },
+                {
+                  "role": "gpu",
+                  "mb": 67.3,
+                  "privateMb": 13.4,
+                  "count": 1,
+                  "share": 0.196
+                },
+                {
+                  "role": "utility",
+                  "mb": 53.2,
+                  "privateMb": 15.7,
+                  "count": 1,
+                  "share": 0.155
+                }
+              ],
+              "processes": [
+                {
+                  "pid": 18700,
+                  "parentPid": 19536,
+                  "name": "electron.exe",
+                  "chromiumType": "renderer",
+                  "role": "renderer",
+                  "workingSetMb": 119.9,
+                  "privateMb": 49.4,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-2vYl8H\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox --…"
+                },
+                {
+                  "pid": 19536,
+                  "parentPid": 19760,
+                  "name": "electron.exe",
+                  "chromiumType": null,
+                  "role": "main",
+                  "workingSetMb": 103.8,
+                  "privateMb": 76.6,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-2vYl8H --disable-gpu --disable-gpu-compositing --disable-software-rasterizer --rem…"
+                },
+                {
+                  "pid": 23408,
+                  "parentPid": 19536,
+                  "name": "electron.exe",
+                  "chromiumType": "gpu-process",
+                  "role": "gpu",
+                  "workingSetMb": 67.3,
+                  "privateMb": 13.4,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-2vYl8H\" --gpu-preferences=UAAAAAAAAADgAQAE…"
+                },
+                {
+                  "pid": 20612,
+                  "parentPid": 19536,
+                  "name": "electron.exe",
+                  "chromiumType": "utility",
+                  "role": "utility",
+                  "workingSetMb": 53.2,
+                  "privateMb": 15.7,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+                }
+              ]
+            },
+            "settledTree": null
+          }
+        ]
+      },
+      {
+        "label": "in-process-gpu",
+        "switches": [
+          "--in-process-gpu"
+        ],
+        "idleWorkingSetMbMedian": 343.9,
+        "idlePrivateMbMedian": 203.7,
+        "procs": 3,
+        "roles": [
+          {
+            "role": "main",
+            "mb": 169,
+            "privateMb": 135.7,
+            "share": 0.491,
+            "count": 1
+          },
+          {
+            "role": "renderer",
+            "mb": 121.1,
+            "privateMb": 52.5,
+            "share": 0.352,
+            "count": 1
+          },
+          {
+            "role": "utility",
+            "mb": 53.9,
+            "privateMb": 15.6,
+            "share": 0.157,
+            "count": 1
+          }
+        ],
+        "deltaPct": -1.9,
+        "runs": [
+          {
+            "label": "in-process-gpu-1",
+            "bootedMs": 627,
+            "rendererBootMs": 425,
+            "firstFrameMs": 631,
+            "bootToPaintMs": null,
+            "paintMs": null,
+            "cdpReadyMs": 218,
+            "raf": "rafOK",
+            "docOpen": null,
+            "workingSetMb": 343.9,
+            "privateMb": 204.5,
+            "settledWorkingSetMb": null,
+            "settledPrivateMb": null,
+            "electronProcs": 3,
+            "tree": {
+              "totalWorkingSetMb": 343.9,
+              "totalPrivateMb": 204.5,
+              "procs": 3,
+              "roles": [
+                {
+                  "role": "main",
+                  "mb": 167.9,
+                  "privateMb": 134.3,
+                  "count": 1,
+                  "share": 0.488
+                },
+                {
+                  "role": "renderer",
+                  "mb": 122.2,
+                  "privateMb": 54.7,
+                  "count": 1,
+                  "share": 0.355
+                },
+                {
+                  "role": "utility",
+                  "mb": 53.8,
+                  "privateMb": 15.5,
+                  "count": 1,
+                  "share": 0.156
+                }
+              ],
+              "processes": [
+                {
+                  "pid": 22392,
+                  "parentPid": 19760,
+                  "name": "electron.exe",
+                  "chromiumType": null,
+                  "role": "main",
+                  "workingSetMb": 167.9,
+                  "privateMb": 134.3,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-gY8l2M --in-process-gpu --remote-debugging-port=14902"
+                },
+                {
+                  "pid": 23148,
+                  "parentPid": 22392,
+                  "name": "electron.exe",
+                  "chromiumType": "renderer",
+                  "role": "renderer",
+                  "workingSetMb": 122.2,
+                  "privateMb": 54.7,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-gY8l2M\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox --…"
+                },
+                {
+                  "pid": 31628,
+                  "parentPid": 22392,
+                  "name": "electron.exe",
+                  "chromiumType": "utility",
+                  "role": "utility",
+                  "workingSetMb": 53.8,
+                  "privateMb": 15.5,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+                }
+              ]
+            },
+            "settledTree": null
+          },
+          {
+            "label": "in-process-gpu-2",
+            "bootedMs": 692,
+            "rendererBootMs": 421,
+            "firstFrameMs": 709,
+            "bootToPaintMs": null,
+            "paintMs": null,
+            "cdpReadyMs": 288,
+            "raf": "rafOK",
+            "docOpen": null,
+            "workingSetMb": 343.8,
+            "privateMb": 202.9,
+            "settledWorkingSetMb": null,
+            "settledPrivateMb": null,
+            "electronProcs": 3,
+            "tree": {
+              "totalWorkingSetMb": 343.8,
+              "totalPrivateMb": 202.9,
+              "procs": 3,
+              "roles": [
+                {
+                  "role": "main",
+                  "mb": 170,
+                  "privateMb": 137,
+                  "count": 1,
+                  "share": 0.494
+                },
+                {
+                  "role": "renderer",
+                  "mb": 119.9,
+                  "privateMb": 50.2,
+                  "count": 1,
+                  "share": 0.349
+                },
+                {
+                  "role": "utility",
+                  "mb": 53.9,
+                  "privateMb": 15.7,
+                  "count": 1,
+                  "share": 0.157
+                }
+              ],
+              "processes": [
+                {
+                  "pid": 16692,
+                  "parentPid": 19760,
+                  "name": "electron.exe",
+                  "chromiumType": null,
+                  "role": "main",
+                  "workingSetMb": 170,
+                  "privateMb": 137,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-0x7reI --in-process-gpu --remote-debugging-port=4865"
+                },
+                {
+                  "pid": 31348,
+                  "parentPid": 16692,
+                  "name": "electron.exe",
+                  "chromiumType": "renderer",
+                  "role": "renderer",
+                  "workingSetMb": 119.9,
+                  "privateMb": 50.2,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-0x7reI\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox --…"
+                },
+                {
+                  "pid": 17888,
+                  "parentPid": 16692,
+                  "name": "electron.exe",
+                  "chromiumType": "utility",
+                  "role": "utility",
+                  "workingSetMb": 53.9,
+                  "privateMb": 15.7,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+                }
+              ]
+            },
+            "settledTree": null
+          }
+        ]
+      },
+      {
+        "label": "single-renderer",
+        "switches": [
+          "--renderer-process-limit=1"
+        ],
+        "idleWorkingSetMbMedian": 360.9,
+        "idlePrivateMbMedian": 167.3,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 120.6,
+            "privateMb": 51.7,
+            "share": 0.334,
+            "count": 1
+          },
+          {
+            "role": "main",
+            "mb": 104.7,
+            "privateMb": 77.9,
+            "share": 0.29,
+            "count": 1
+          },
+          {
+            "role": "gpu",
+            "mb": 82.7,
+            "privateMb": 22.3,
+            "share": 0.229,
+            "count": 1
+          },
+          {
+            "role": "utility",
+            "mb": 53,
+            "privateMb": 15.5,
+            "share": 0.147,
+            "count": 1
+          }
+        ],
+        "deltaPct": 2.9,
+        "runs": [
+          {
+            "label": "single-renderer-1",
+            "bootedMs": 2592,
+            "rendererBootMs": 2243,
+            "firstFrameMs": 2598,
+            "bootToPaintMs": null,
+            "paintMs": null,
+            "cdpReadyMs": 440,
+            "raf": "rafOK",
+            "docOpen": null,
+            "workingSetMb": 362,
+            "privateMb": 168.1,
+            "settledWorkingSetMb": null,
+            "settledPrivateMb": null,
+            "electronProcs": 4,
+            "tree": {
+              "totalWorkingSetMb": 362,
+              "totalPrivateMb": 168.1,
+              "procs": 4,
+              "roles": [
+                {
+                  "role": "renderer",
+                  "mb": 120.3,
+                  "privateMb": 51.4,
+                  "count": 1,
+                  "share": 0.332
+                },
+                {
+                  "role": "main",
+                  "mb": 105.8,
+                  "privateMb": 79,
+                  "count": 1,
+                  "share": 0.292
+                },
+                {
+                  "role": "gpu",
+                  "mb": 82.9,
+                  "privateMb": 22.2,
+                  "count": 1,
+                  "share": 0.229
+                },
+                {
+                  "role": "utility",
+                  "mb": 53,
+                  "privateMb": 15.5,
+                  "count": 1,
+                  "share": 0.146
+                }
+              ],
+              "processes": [
+                {
+                  "pid": 17572,
+                  "parentPid": 26432,
+                  "name": "electron.exe",
+                  "chromiumType": "renderer",
+                  "role": "renderer",
+                  "workingSetMb": 120.3,
+                  "privateMb": 51.4,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-FSdLIA\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox --…"
+                },
+                {
+                  "pid": 26432,
+                  "parentPid": 19760,
+                  "name": "electron.exe",
+                  "chromiumType": null,
+                  "role": "main",
+                  "workingSetMb": 105.8,
+                  "privateMb": 79,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-FSdLIA --renderer-process-limit=1 --remote-debugging-port=39509"
+                },
+                {
+                  "pid": 15120,
+                  "parentPid": 26432,
+                  "name": "electron.exe",
+                  "chromiumType": "gpu-process",
+                  "role": "gpu",
+                  "workingSetMb": 82.9,
+                  "privateMb": 22.2,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-FSdLIA\" --gpu-preferences=UAAAAAAAAADgAAAE…"
+                },
+                {
+                  "pid": 11704,
+                  "parentPid": 26432,
+                  "name": "electron.exe",
+                  "chromiumType": "utility",
+                  "role": "utility",
+                  "workingSetMb": 53,
+                  "privateMb": 15.5,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+                }
+              ]
+            },
+            "settledTree": null
+          },
+          {
+            "label": "single-renderer-2",
+            "bootedMs": 1443,
+            "rendererBootMs": 1107,
+            "firstFrameMs": 1445,
+            "bootToPaintMs": null,
+            "paintMs": null,
+            "cdpReadyMs": 421,
+            "raf": "rafOK",
+            "docOpen": null,
+            "workingSetMb": 359.7,
+            "privateMb": 166.4,
+            "settledWorkingSetMb": null,
+            "settledPrivateMb": null,
+            "electronProcs": 4,
+            "tree": {
+              "totalWorkingSetMb": 359.7,
+              "totalPrivateMb": 166.4,
+              "procs": 4,
+              "roles": [
+                {
+                  "role": "renderer",
+                  "mb": 120.8,
+                  "privateMb": 52,
+                  "count": 1,
+                  "share": 0.336
+                },
+                {
+                  "role": "main",
+                  "mb": 103.5,
+                  "privateMb": 76.7,
+                  "count": 1,
+                  "share": 0.288
+                },
+                {
+                  "role": "gpu",
+                  "mb": 82.5,
+                  "privateMb": 22.3,
+                  "count": 1,
+                  "share": 0.229
+                },
+                {
+                  "role": "utility",
+                  "mb": 52.9,
+                  "privateMb": 15.4,
+                  "count": 1,
+                  "share": 0.147
+                }
+              ],
+              "processes": [
+                {
+                  "pid": 7980,
+                  "parentPid": 30124,
+                  "name": "electron.exe",
+                  "chromiumType": "renderer",
+                  "role": "renderer",
+                  "workingSetMb": 120.8,
+                  "privateMb": 52,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-p9fRBI\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox --…"
+                },
+                {
+                  "pid": 30124,
+                  "parentPid": 19760,
+                  "name": "electron.exe",
+                  "chromiumType": null,
+                  "role": "main",
+                  "workingSetMb": 103.5,
+                  "privateMb": 76.7,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-p9fRBI --renderer-process-limit=1 --remote-debugging-port=3745"
+                },
+                {
+                  "pid": 3140,
+                  "parentPid": 30124,
+                  "name": "electron.exe",
+                  "chromiumType": "gpu-process",
+                  "role": "gpu",
+                  "workingSetMb": 82.5,
+                  "privateMb": 22.3,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-p9fRBI\" --gpu-preferences=UAAAAAAAAADgAAAE…"
+                },
+                {
+                  "pid": 15924,
+                  "parentPid": 30124,
+                  "name": "electron.exe",
+                  "chromiumType": "utility",
+                  "role": "utility",
+                  "workingSetMb": 52.9,
+                  "privateMb": 15.4,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+                }
+              ]
+            },
+            "settledTree": null
+          }
+        ]
+      },
+      {
+        "label": "no-background-services",
+        "switches": [
+          "--disable-background-networking",
+          "--disable-component-update",
+          "--disable-sync",
+          "--disable-default-apps",
+          "--no-default-browser-check",
+          "--disable-domain-reliability",
+          "--disable-client-side-phishing-detection"
+        ],
+        "idleWorkingSetMbMedian": 358,
+        "idlePrivateMbMedian": 162.6,
+        "procs": 4,
+        "roles": [
+          {
+            "role": "renderer",
+            "mb": 120,
+            "privateMb": 49.1,
+            "share": 0.335,
+            "count": 1
+          },
+          {
+            "role": "main",
+            "mb": 103,
+            "privateMb": 76,
+            "share": 0.288,
+            "count": 1
+          },
+          {
+            "role": "gpu",
+            "mb": 82.2,
+            "privateMb": 22.1,
+            "share": 0.23,
+            "count": 1
+          },
+          {
+            "role": "utility",
+            "mb": 52.9,
+            "privateMb": 15.4,
+            "share": 0.148,
+            "count": 1
+          }
+        ],
+        "deltaPct": 2.1,
+        "runs": [
+          {
+            "label": "no-background-services-1",
+            "bootedMs": 1430,
+            "rendererBootMs": 1094,
+            "firstFrameMs": 1436,
+            "bootToPaintMs": null,
+            "paintMs": null,
+            "cdpReadyMs": 430,
+            "raf": "rafOK",
+            "docOpen": null,
+            "workingSetMb": 358.4,
+            "privateMb": 162.8,
+            "settledWorkingSetMb": null,
+            "settledPrivateMb": null,
+            "electronProcs": 4,
+            "tree": {
+              "totalWorkingSetMb": 358.4,
+              "totalPrivateMb": 162.8,
+              "procs": 4,
+              "roles": [
+                {
+                  "role": "renderer",
+                  "mb": 120.2,
+                  "privateMb": 49.2,
+                  "count": 1,
+                  "share": 0.335
+                },
+                {
+                  "role": "main",
+                  "mb": 103.1,
+                  "privateMb": 76.1,
+                  "count": 1,
+                  "share": 0.288
+                },
+                {
+                  "role": "gpu",
+                  "mb": 82.2,
+                  "privateMb": 22.1,
+                  "count": 1,
+                  "share": 0.229
+                },
+                {
+                  "role": "utility",
+                  "mb": 52.9,
+                  "privateMb": 15.4,
+                  "count": 1,
+                  "share": 0.148
+                }
+              ],
+              "processes": [
+                {
+                  "pid": 23224,
+                  "parentPid": 31672,
+                  "name": "electron.exe",
+                  "chromiumType": "renderer",
+                  "role": "renderer",
+                  "workingSetMb": 120.2,
+                  "privateMb": 49.2,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-2X9izX\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox --…"
+                },
+                {
+                  "pid": 31672,
+                  "parentPid": 19760,
+                  "name": "electron.exe",
+                  "chromiumType": null,
+                  "role": "main",
+                  "workingSetMb": 103.1,
+                  "privateMb": 76.1,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-2X9izX --disable-background-networking --disable-component-update --disable-sync -…"
+                },
+                {
+                  "pid": 19708,
+                  "parentPid": 31672,
+                  "name": "electron.exe",
+                  "chromiumType": "gpu-process",
+                  "role": "gpu",
+                  "workingSetMb": 82.2,
+                  "privateMb": 22.1,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-2X9izX\" --gpu-preferences=UAAAAAAAAADgAAAE…"
+                },
+                {
+                  "pid": 24976,
+                  "parentPid": 31672,
+                  "name": "electron.exe",
+                  "chromiumType": "utility",
+                  "role": "utility",
+                  "workingSetMb": 52.9,
+                  "privateMb": 15.4,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+                }
+              ]
+            },
+            "settledTree": null
+          },
+          {
+            "label": "no-background-services-2",
+            "bootedMs": 1470,
+            "rendererBootMs": 1104,
+            "firstFrameMs": 1475,
+            "bootToPaintMs": null,
+            "paintMs": null,
+            "cdpReadyMs": 437,
+            "raf": "rafOK",
+            "docOpen": null,
+            "workingSetMb": 357.7,
+            "privateMb": 162.3,
+            "settledWorkingSetMb": null,
+            "settledPrivateMb": null,
+            "electronProcs": 4,
+            "tree": {
+              "totalWorkingSetMb": 357.7,
+              "totalPrivateMb": 162.3,
+              "procs": 4,
+              "roles": [
+                {
+                  "role": "renderer",
+                  "mb": 119.7,
+                  "privateMb": 48.9,
+                  "count": 1,
+                  "share": 0.335
+                },
+                {
+                  "role": "main",
+                  "mb": 102.9,
+                  "privateMb": 75.9,
+                  "count": 1,
+                  "share": 0.288
+                },
+                {
+                  "role": "gpu",
+                  "mb": 82.2,
+                  "privateMb": 22.1,
+                  "count": 1,
+                  "share": 0.23
+                },
+                {
+                  "role": "utility",
+                  "mb": 52.9,
+                  "privateMb": 15.4,
+                  "count": 1,
+                  "share": 0.148
+                }
+              ],
+              "processes": [
+                {
+                  "pid": 31676,
+                  "parentPid": 10244,
+                  "name": "electron.exe",
+                  "chromiumType": "renderer",
+                  "role": "renderer",
+                  "workingSetMb": 119.7,
+                  "privateMb": 48.9,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-ik7ZOj\" --app-path=\"D:\\000000 Lab\\AiPDF Editor\" --enable-sandbox --…"
+                },
+                {
+                  "pid": 10244,
+                  "parentPid": 19760,
+                  "name": "electron.exe",
+                  "chromiumType": null,
+                  "role": "main",
+                  "workingSetMb": 102.9,
+                  "privateMb": 75.9,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" . --user-data-dir=C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-ik7ZOj --disable-background-networking --disable-component-update --disable-sync -…"
+                },
+                {
+                  "pid": 13032,
+                  "parentPid": 10244,
+                  "name": "electron.exe",
+                  "chromiumType": "gpu-process",
+                  "role": "gpu",
+                  "workingSetMb": 82.2,
+                  "privateMb": 22.1,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-gpu-sandbox --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Local\\Temp\\aipdf-perf-fp-ik7ZOj\" --gpu-preferences=UAAAAAAAAADgAAAE…"
+                },
+                {
+                  "pid": 16160,
+                  "parentPid": 10244,
+                  "name": "electron.exe",
+                  "chromiumType": "utility",
+                  "role": "utility",
+                  "workingSetMb": 52.9,
+                  "privateMb": 15.4,
+                  "exe": "D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe",
+                  "cmdTail": "\"D:\\000000 Lab\\AiPDF Editor\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=en-US --service-sandbox-type=none --user-data-dir=\"C:\\Users\\MANJAY~1\\AppData\\Loca…"
+                }
+              ]
+            },
+            "settledTree": null
+          }
+        ]
+      }
+    ]
+  },
   "summary": {
-    "coldBootMsMedian": 1517,
-    "coldFrameMsMedian": 1529,
-    "warmBootMsMedian": 1583,
-    "warmFrameMsMedian": 1614,
-    "idleWorkingSetMbMedian": 356.9,
+    "coldBootMsMedian": 1259,
+    "coldFrameMsMedian": 1264,
+    "coldRendererBootMsMedian": 975,
+    "warmBootMsMedian": 1142,
+    "warmFrameMsMedian": 1184,
+    "warmRendererBootMsMedian": 898,
+    "idleWorkingSetMbMedian": 350.6,
     "largeDocOpenMs": [
-      1550,
-      1563
+      1146,
+      731
     ],
     "largeDocPages": [
       300,
       300
     ],
     "largeDocWorkingSetMb": [
-      493,
-      491.6
+      486.3,
+      500.6
+    ],
+    "textOpenBootMs": [
+      1146,
+      731
+    ],
+    "textOpenPaintMs": [
+      1343,
+      996
+    ],
+    "textOpenBootToPaintMs": [
+      197,
+      265
+    ],
+    "textOpenWorkingSetMb": [
+      486.3,
+      500.6
+    ],
+    "textOpenPrivateMb": [
+      263.3,
+      261.7
+    ],
+    "imageOpenBootMs": [
+      750,
+      1416
+    ],
+    "imageOpenPaintMs": [
+      2058,
+      2884
+    ],
+    "imageOpenBootToPaintMs": [
+      1308,
+      1468
+    ],
+    "imageOpenWorkingSetMb": [
+      949,
+      1042.7
+    ],
+    "imageOpenPrivateMb": [
+      740.1,
+      749.9
+    ],
+    "imageOpenPages": [
+      300,
+      300
+    ],
+    "imageOpenPainted": [
+      true,
+      true
+    ],
+    "idlePrivateMbMedian": 166.4,
+    "idleRoles": [
+      {
+        "role": "renderer",
+        "mb": 116.6,
+        "privateMb": 51.7,
+        "share": 0.332,
+        "count": 1
+      },
+      {
+        "role": "main",
+        "mb": 103.5,
+        "privateMb": 76.6,
+        "share": 0.294,
+        "count": 1
+      },
+      {
+        "role": "gpu",
+        "mb": 77.6,
+        "privateMb": 22.2,
+        "share": 0.222,
+        "count": 1
+      },
+      {
+        "role": "utility",
+        "mb": 53.2,
+        "privateMb": 15.6,
+        "share": 0.152,
+        "count": 1
+      }
+    ],
+    "imageDocRoles": [
+      {
+        "role": "renderer",
+        "mb": 516.1,
+        "privateMb": 441.7,
+        "share": 0.519,
+        "count": 1
+      },
+      {
+        "role": "main",
+        "mb": 307.7,
+        "privateMb": 264.5,
+        "share": 0.309,
+        "count": 1
+      },
+      {
+        "role": "gpu",
+        "mb": 105.1,
+        "privateMb": 23.3,
+        "share": 0.105,
+        "count": 1
+      },
+      {
+        "role": "utility",
+        "mb": 67,
+        "privateMb": 15.6,
+        "share": 0.067,
+        "count": 1
+      }
+    ],
+    "textDocRoles": [
+      {
+        "role": "renderer",
+        "mb": 236.5,
+        "privateMb": 150.3,
+        "share": 0.479,
+        "count": 1
+      },
+      {
+        "role": "main",
+        "mb": 107.7,
+        "privateMb": 73.9,
+        "share": 0.218,
+        "count": 1
+      },
+      {
+        "role": "gpu",
+        "mb": 95.1,
+        "privateMb": 22.8,
+        "share": 0.193,
+        "count": 1
+      },
+      {
+        "role": "utility",
+        "mb": 54.3,
+        "privateMb": 15.5,
+        "share": 0.11,
+        "count": 1
+      }
+    ],
+    "textOpenSettledWorkingSetMb": [
+      470.8,
+      478.8
+    ],
+    "textOpenSettledPrivateMb": [
+      263.8,
+      261.8
+    ],
+    "imageOpenSettledWorkingSetMb": [
+      2138.4,
+      2265.5
+    ],
+    "imageOpenSettledPrivateMb": [
+      1950.7,
+      1996.6
+    ],
+    "textDocSettledRoles": [
+      {
+        "role": "renderer",
+        "mb": 218.2,
+        "privateMb": 150.3,
+        "share": 0.46,
+        "count": 1
+      },
+      {
+        "role": "main",
+        "mb": 107.1,
+        "privateMb": 74.1,
+        "share": 0.226,
+        "count": 1
+      },
+      {
+        "role": "gpu",
+        "mb": 95.2,
+        "privateMb": 22.8,
+        "share": 0.201,
+        "count": 1
+      },
+      {
+        "role": "utility",
+        "mb": 54.4,
+        "privateMb": 15.7,
+        "share": 0.115,
+        "count": 1
+      }
+    ],
+    "imageDocSettledRoles": [
+      {
+        "role": "renderer",
+        "mb": 1721.5,
+        "privateMb": 1670,
+        "share": 0.782,
+        "count": 1
+      },
+      {
+        "role": "main",
+        "mb": 308.1,
+        "privateMb": 264.6,
+        "share": 0.14,
+        "count": 1
+      },
+      {
+        "role": "gpu",
+        "mb": 105.1,
+        "privateMb": 23.3,
+        "share": 0.048,
+        "count": 1
+      },
+      {
+        "role": "utility",
+        "mb": 67.3,
+        "privateMb": 15.8,
+        "share": 0.031,
+        "count": 1
+      }
     ]
   }
 }

@@ -228,9 +228,24 @@
      Where the API does not exist (Firefox, Safari) the hidden-input path
      above is used and the updated file comes back as a download. */
 
+  /* cloudopen.js is a sibling of this file in every edition — the web edition
+     at /js/, the Anna bundle at /anna-apps/{slug}/{version}/js/, the desktop
+     renderer wherever its static server is rooted. So the module URL is built
+     from this script's OWN url, captured while the classic script executes
+     (document.currentScript is live during that execution).
+
+     The root-absolute '/js/cloudopen.js' this replaced 404s inside the Anna
+     bundle, where the document is served from a sub-path. A path relative to
+     the document does not work either: this file is a CLASSIC script, so
+     import() does not resolve against this script's url. The script's own url
+     is the one base that is right in every edition. */
+  const SELF_URL = (document.currentScript && document.currentScript.src)
+    || new URL('js/web-shim.js', document.baseURI).href;
+  const CLOUD_MODULE_URL = new URL('cloudopen.js', SELF_URL).href;
+
   let cloudModule = null;
   const loadCloudModule = () => {
-    if (!cloudModule) cloudModule = import('/js/cloudopen.js').catch(() => null);
+    if (!cloudModule) cloudModule = import(CLOUD_MODULE_URL).catch(() => null);
     return cloudModule;
   };
 

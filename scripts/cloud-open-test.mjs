@@ -43,6 +43,9 @@ import {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Every DevTools call is bounded, so a page that never answers fails the gate
+ *  instead of hanging the run. */
+const CDP_TIMEOUT_MS = 60000;
 const digest = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 
 const results = [];
@@ -316,7 +319,18 @@ if (!chromeBin) {
     await new Promise((resolve) => ws.addEventListener('open', resolve, { once: true }));
     const send = (method, params = {}) => new Promise((resolve, reject) => {
       const id = ++mid;
-      pending.set(id, { resolve, reject });
+      /* A page-side promise that never settles (for example a file chooser
+         that no one answers) would otherwise hang the whole gate with no
+         output. Every call is bounded so a stuck page becomes a failed
+         check instead of an endless wait. */
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error(`CDP ${method} timed out after ${CDP_TIMEOUT_MS} ms`));
+      }, CDP_TIMEOUT_MS);
+      pending.set(id, {
+        resolve: (value) => { clearTimeout(timer); resolve(value); },
+        reject: (err) => { clearTimeout(timer); reject(err); },
+      });
       ws.send(JSON.stringify({ id, method, params }));
     });
     const evaluate = async (expression) => {

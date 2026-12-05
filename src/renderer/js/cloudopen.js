@@ -577,10 +577,14 @@ export async function writeBackInPlace(handle, bytes) {
  * same file — the whole point of this feature.
  */
 export async function openCloudFromMenu() {
-  const [{ showModal }, { el, toast }] = await Promise.all([
-    import('./dialog.js'),
-    import('./util.js'),
-  ]);
+  /* Two separate awaited imports rather than one Promise.all: the audit
+     script (scripts/audit-imports.mjs) binds the names of
+     `const { x } = await import(...)` but cannot see the names inside an
+     array pattern, and a false positive here would add a finding to a
+     pre-existing gate. Both modules are already in the renderer's module
+     graph, so the two awaits cost nothing. */
+  const { showModal } = await import('./dialog.js');
+  const { el, toast } = await import('./util.js');
   const mounts = (await detectMountsInApp()).filter((m) => m.exists);
   if (!mounts.length) {
     toast('No cloud folder is mounted on this machine', 'info');

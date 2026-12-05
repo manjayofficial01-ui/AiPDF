@@ -8,7 +8,8 @@
  * first), so index.html needs no build-time divergence.
  *
  * Mapping (desktop → web):
- *   openDialog            → hidden <input type=file>
+ *   openDialog            → File System Access API (Chromium), hidden
+ *                            <input type=file> + download fallback
  *   saveDialog            → File System Access API (Chromium), download fallback
  *   readFile              → registered File/handle, or the IndexedDB user store
  *   writeFile             → handle write / download / IndexedDB by path kind
@@ -175,7 +176,8 @@
 
   /* ── file pickers ─────────────────────────────────────────────────────── */
 
-  function inputPick(opts) {
+  /** The no-File-System-Access path: a hidden <input type=file>. */
+  function legacyInputPick(opts) {
     const exts = [];
     for (const f of opts.filters || []) for (const e of f.extensions || []) if (e && e !== '*') exts.push('.' + String(e).replace(/^\./, ''));
     return new Promise((resolve) => {
@@ -188,7 +190,7 @@
       input.addEventListener('change', async () => {
         picked = true;
         const list = Array.from(input.files || []);
-        let paths = list.map((f) => register(`/web/${f.name}`, { file: f, name: f.name, mtimeMs: f.lastModified || Date.now() }));
+        let paths = list.map((f) => register(`/web/${f.name}`, { file: f, name: f.name, download: f.name, mtimeMs: f.lastModified || Date.now() }));
         if (store.settings?.webWorkspace) {
           try {
             paths = [];
@@ -215,6 +217,50 @@
         }, { once: true });
       }, 0);
     });
+  }
+
+  /* ── File System Access (Chromium): the in-place open path ──────────────
+     A browser has no paths, but the File System Access API hands back a live
+     FileSystemFileHandle for the file the user picked. Keeping that handle
+     means a later save writes the edited bytes back to that same file with
+     createWritable() — the browser's equivalent of saving in place, and the
+     reason a PDF opened from a synced folder can be edited where it lives.
+     Where the API does not exist (Firefox, Safari) the hidden-input path
+     above is used and the updated file comes back as a download. */
+
+  let cloudModule = null;
+  const loadCloudModule = () => {
+    if (!cloudModule) cloudModule = import('/js/cloudopen.js').catch(() => null);
+    return cloudModule;
+  };
+
+  /** Chromium: pick a PDF and keep the handle that points at the file. */
+  async function pickerPick(opts) {
+    const cloud = await loadCloudModule();
+    if (!cloud) return legacyInputPick(opts);
+    const picked = await cloud.openWithFileSystemAccess({ multiple: !!opts.multiSelections });
+    if (picked.mode === 'cancelled') return null;
+    if (picked.mode !== 'picker') return legacyInputPick(opts);
+    const paths = [];
+    for (const handle of picked.handles || [picked.handle]) {
+      if (!handle) continue;
+      let file = null;
+      try { file = await handle.getFile(); } catch { file = null; }
+      const name = handle.name || (file && file.name) || 'document.pdf';
+      // The handle is what makes the save land on the original file.
+      paths.push(register(`/web/${name}`, { handle, file, download: name, mtimeMs: file ? (file.lastModified || Date.now()) : Date.now() }));
+    }
+    return paths.length ? paths : null;
+  }
+
+  function inputPick(opts) {
+    const wantsPdf = (opts.filters || []).some((f) => (f.extensions || []).some((e) => String(e).toLowerCase() === 'pdf'));
+    const canPick = typeof window.showOpenFilePicker === 'function';
+    // The workspace mode deliberately keeps a copy in the browser (IndexedDB),
+    // so it keeps the old path. Everywhere else the handle is kept and the
+    // save goes back to the file the user picked.
+    if (wantsPdf && canPick && !store.settings?.webWorkspace) return pickerPick(opts);
+    return legacyInputPick(opts);
   }
 
   async function savePick(opts) {
@@ -741,6 +787,10 @@
 
   // Mark the edition for diagnostics and let anyone verify the shim loaded.
   window.AIPDF_WEB = true;
+
+  // Warm the cloud module so the first File System Access pick does not spend
+  // the user's click on a module fetch.
+  if (typeof window.showOpenFilePicker === 'function') loadCloudModule();
 
   /* ── Web-only chrome: full-screen toggle in the title bar ─────────────── */
   // The desktop build reaches Full Screen through the native menu (Electron's

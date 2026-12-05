@@ -5995,7 +5995,8 @@ export async function onMenuAction(action, payload) {
       break;
     }
     case 'file:openCloud': {
-      /* TEMP-G12-SPLIT — restored in the next commit */
+      const { openCloudFromMenu } = await import('./cloudopen.js');
+      await openCloudFromMenu();
       break;
     }
     case 'file:openRecent': if (payload) await openDocFromPath(payload); break;

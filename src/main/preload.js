@@ -20,6 +20,13 @@ contextBridge.exposeInMainWorld('api', {
   fileExists: (filePath) => ipcRenderer.invoke('fs:exists', filePath),
   /** size + mtime for the PDF thumbnail cache key; same grants as readFile. */
   fileStat: (filePath) => ipcRenderer.invoke('fs:stat', filePath),
+  /** The cloud clients' own environment variables — nothing else. */
+  cloudEnv: () => ipcRenderer.invoke('env:cloud'),
+  /** List a folder inside a detected cloud mount (not an arbitrary directory).
+   *  Returns the entries array; a folder the main process refuses to list
+   *  simply comes back empty. */
+  listDir: (dirPath) => ipcRenderer.invoke('fs:list', dirPath)
+    .then((res) => (res && res.ok && Array.isArray(res.entries) ? res.entries : [])),
   /** Allowlisted external links only (project website / Windows default apps). */
   openExternal: (url) => ipcRenderer.invoke('app:openExternal', url),
   /** Previous saved revision of a document, if a .bak of it exists. */

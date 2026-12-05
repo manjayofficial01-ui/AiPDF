@@ -758,6 +758,98 @@ ipcMain.handle('fs:stat', async (_e, filePath) => {
   }
 });
 
+/* ── Cloud mounts (register item G12) ────────────────────────────────────────
+   The renderer needs to know where the cloud clients keep their folders, and
+   it needs to list the PDFs inside them. Both answers come from here, in the
+   process that can read the environment and the filesystem.
+
+   The security boundary matters: `fs:list` is NOT a general directory reader.
+   It only lists a directory that sits inside a cloud mount root this process
+   discovered itself from the clients' own published locations. A renderer
+   cannot turn it into an arbitrary path reader. */
+
+/** The cloud-related environment variables — and nothing else. */
+const CLOUD_ENV_KEYS = [
+  'OneDrive', 'OneDriveCommercial', 'OneDriveConsumer', 'OneDriveEnterprise',
+  'GoogleDrive', 'GoogleDriveFS', 'Dropbox', 'DropboxRoot', 'iCloudDrive',
+  'Box', 'pCloudDrive', 'USERPROFILE', 'LOCALAPPDATA', 'HOME',
+];
+
+/** Where the sync clients keep their folders, as the clients publish them. */
+function cloudMountRoots() {
+  const home = os.homedir();
+  const env = process.env;
+  const roots = [];
+  const add = (p) => {
+    if (!p || typeof p !== 'string') return;
+    const abs = path.resolve(p);
+    if (!roots.includes(abs)) roots.push(abs);
+  };
+  add(env.OneDrive);
+  add(env.OneDriveCommercial);
+  add(env.OneDriveConsumer);
+  add(env.OneDriveEnterprise);
+  add(env.GoogleDrive);
+  add(env.GoogleDriveFS);
+  add(env.Dropbox);
+  add(env.DropboxRoot);
+  add(env.iCloudDrive);
+  add(env.Box);
+  add(env.pCloudDrive);
+  if (home) {
+    add(path.join(home, 'OneDrive'));
+    add(path.join(home, 'Dropbox'));
+    add(path.join(home, 'Google Drive'));
+    add(path.join(home, 'iCloudDrive'));
+    add(path.join(home, 'Box'));
+    add(path.join(home, 'pCloudDrive'));
+  }
+  if (env.LOCALAPPDATA) add(path.join(env.LOCALAPPDATA, 'Google', 'DriveFS'));
+  return roots.filter((r) => { try { return fs.statSync(r).isDirectory(); } catch { return false; } });
+}
+
+/** Is `target` inside one of the detected cloud roots? */
+function insideCloudRoot(target) {
+  const abs = path.resolve(String(target || ''));
+  return cloudMountRoots().some((root) => {
+    const rel = path.relative(root, abs);
+    return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+  });
+}
+
+/** The cloud variables the renderer is allowed to see. */
+ipcMain.handle('env:cloud', () => {
+  const out = {};
+  for (const key of CLOUD_ENV_KEYS) out[key] = process.env[key] || '';
+  return { ok: true, env: out };
+});
+
+/**
+ * List one directory inside a detected cloud mount.
+ * Returns the entries and nothing about the filesystem outside a mount root.
+ */
+ipcMain.handle('fs:list', async (_e, dirPath) => {
+  const target = String(dirPath || '');
+  if (!target) return { ok: false, error: 'A directory path is required.', entries: [] };
+  if (!insideCloudRoot(target)) {
+    return { ok: false, error: 'Only folders inside a detected cloud mount can be listed.', entries: [] };
+  }
+  try {
+    const names = await fs.promises.readdir(target, { withFileTypes: true });
+    const entries = [];
+    for (const entry of names) {
+      if (entry.name.startsWith('.')) continue;
+      let dir = false;
+      try { dir = entry.isDirectory(); } catch { /* unknown */ }
+      entries.push({ name: entry.name, dir });
+      if (entries.length >= 500) break;
+    }
+    return { ok: true, entries };
+  } catch (error) {
+    return { ok: false, error: String(error && error.message ? error.message : error), entries: [] };
+  }
+});
+
 /**
  * Delete one file from the user-fonts directory, and nothing else.
  *

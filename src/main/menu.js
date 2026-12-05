@@ -15,6 +15,7 @@ const MENU_ACTIONS = [
   // File
   'file:new',
   'file:open',
+  'file:openCloud',
   'file:openRecent',
   'recents:clear',
   'file:save',
@@ -212,6 +213,7 @@ function buildMenu(send, opts = {}) {
       submenu: [
         { label: 'New PDF  (Ctrl+N)', click: () => send('file:new') },
         { label: 'Open…', accelerator: 'CmdOrCtrl+O', click: () => send('file:open') },
+        { label: 'Open from Cloud Folder…', click: () => send('file:openCloud') },
         {
           label: 'Open Recent',
           submenu: [

@@ -3683,7 +3683,30 @@ body.density-compact .rbtn.large .rlabel { font-size: 10px; max-width: 58px; }
   gap: var(--space-15);
 }
 
-/* TEMP-G12-SPLIT — the cloud-open panel styles move in with the feature. */
+/* ── Open from a cloud folder (register item G12) ─────────────────────────── */
+.cloud-hint { color: var(--text-3); font-size: var(--text-sm); margin: 0 0 var(--space-2); }
+.cloud-list {
+  display: flex; flex-direction: column; gap: var(--space-05);
+  max-height: 46vh; overflow-y: auto;
+}
+.cloud-item {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+  width: 100%; min-height: 44px; padding: var(--space-1) var(--space-2);
+  text-align: left;
+  border: 1px solid var(--border-control); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text-1);
+  cursor: pointer;
+}
+.cloud-item:hover { background: var(--tool-hover); }
+.cloud-item.is-picked {
+  background: var(--accent-soft); color: var(--accent-ink);
+  border-color: var(--accent-line-strong);
+}
+.cloud-name { font-weight: var(--weight-semibold); font-size: var(--text-sm); }
+.cloud-meta {
+  font-size: var(--text-xs); color: var(--text-3);
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 
 /* ══ Narrow-viewport layout — the browser edition at 320 CSS px ══════════════
    The Electron window never goes below 940 px wide (src/main/main.js sets

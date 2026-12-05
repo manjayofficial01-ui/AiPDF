@@ -256,6 +256,11 @@ export const TOOL_SPECS = [
     },
   },
   {
+    name: 'auto_tag_document',
+    description: 'Auto-tag the open document for accessibility (PDF/UA): infer headings, paragraphs and tables from the page geometry and write a real structure tree. Offline — nothing leaves the machine.',
+    parameters: { type: 'object', properties: {} },
+  },
+  {
     name: 'done',
     description: 'Finish: give the user a concise report of what you found/changed, page numbers included.',
     parameters: { type: 'object', properties: { summary: { type: 'string' } }, required: ['summary'] },
@@ -777,6 +782,38 @@ export const TOOLS = {
     }
     commit(`Metadata updated (${applied.join(', ')})`);
     return { ok: true, applied };
+  },
+
+  /**
+   * Auto-tag the open document for PDF/UA (register item G14).
+   *
+   * The structure is INFERRED from the page geometry and the document's own
+   * font-size statistics — deterministic, offline, no model and no network.
+   * The document is replaced with the tagged bytes, so the accessibility
+   * checker can re-run on the result.
+   */
+  async auto_tag_document(doc, a, { commit, progress }) {
+    progress('Tagging the document structure…');
+    const { buildDocBytes } = await import('./app.js');
+    const { reloadDocFromBytes } = await import('./pages.js');
+    const { autoTagBytes } = await import('./autotag.js');
+    const bytes = await buildDocBytes(doc);
+    const { bytes: tagged, report } = await autoTagBytes(bytes);
+    const headings = Array.isArray(report.headings) ? report.headings.length : 0;
+    const tables = Array.isArray(report.tables) ? report.tables.length : 0;
+    const mcids = report.totals ? report.totals.mcids : 0;
+    await reloadDocFromBytes(doc, tagged, `Auto-tagged — ${headings} headings, ${tables} tables`);
+    commit(`Auto-tagged ${headings} headings and ${tables} tables`);
+    return {
+      ok: true,
+      pages: report.pages,
+      headings,
+      tables,
+      mcids,
+      language: report.language,
+      language_defaulted: !!report.languageDefaulted,
+      ambiguous: Array.isArray(report.ambiguous) ? report.ambiguous.length : 0,
+    };
   },
 };
 

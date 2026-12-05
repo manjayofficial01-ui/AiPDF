@@ -306,21 +306,55 @@ export async function openAccessibilityChecker() {
 
   const actions = el('div', { class: 'asr-actions' });
   const fix = el('button', { class: 'primary', html: svgIcon('accessibility', 15) + '<span>Apply safe fixes</span>' });
+  const tag = el('button', { class: 'ghost', text: 'Auto-tag the structure…' });
   const exp = el('button', { class: 'ghost', text: 'Export JSON' });
   exp.onclick = () => downloadJson(`${report.name.replace(/\.pdf$/i, '')}-accessibility.json`, report.accessibility);
-  actions.append(fix, exp);
+  actions.append(fix, tag, exp);
   const note = el('p', { class: 'asr-note',
-    text: 'Safe fixes set the document language, title and viewer preferences only. AiPDF will never mark an untagged document as "tagged" — false tagging is worse than none.' });
+    text: 'Safe fixes set the document language, title and viewer preferences only. Auto-tagging reads the page geometry and writes a real structure tree (headings, paragraphs, tables) — offline, on this machine. AiPDF will never mark an untagged document as "tagged" without a structure tree behind it — false tagging is worse than none.' });
   box.append(actions, note);
 
   await showModal({
     title: 'Accessibility Checker — PDF/UA & WCAG', width: 'wide',
     body: (b, api) => {
       fix.onclick = async () => { api.close(); await applyAccessibilityFixes(); };
+      tag.onclick = async () => { api.close(); await autoTagDocument(); };
       b.appendChild(box);
     },
     buttons: [{ label: 'Done', value: true, kind: 'primary', default: true }],
   });
+}
+
+/**
+ * Auto-tag the open document — register item G14.
+ *
+ * The analysis found the product had an offline PDF/UA CHECKER but no
+ * auto-remediation, and that no rival ships offline auto-tagging either
+ * (Adobe's is a cloud API). This writes a real structure tree: a
+ * /StructTreeRoot whose elements point at marked-content identifiers that
+ * exist in the page content streams, plus /MarkInfo, /Lang and
+ * /ViewerPreferences.
+ *
+ * It is deterministic structure INFERENCE from the page geometry and the
+ * document's own font-size statistics — not a model, and not the network.
+ * The document is then re-opened so the checker can re-run on the result.
+ */
+export async function autoTagDocument() {
+  const doc = activeDoc();
+  if (!doc) return toast('Open a PDF first.', 'warn');
+  try {
+    const { buildDocBytes } = await import('./app.js');
+    const bytes = await buildDocBytes(doc);
+    const { autoTagBytes } = await import('./autotag.js');
+    const { bytes: tagged, report } = await autoTagBytes(bytes);
+    const headings = Array.isArray(report.headings) ? report.headings.length : 0;
+    const tables = Array.isArray(report.tables) ? report.tables.length : 0;
+    await reloadDocFromBytes(doc, tagged, `Auto-tagged — ${headings} headings, ${tables} tables`);
+    logAudit('a11y-autotag', `${doc.name} · ${headings} headings · ${tables} tables · ${report.totals ? report.totals.mcids : 0} MCIDs`);
+    toast(`Tagged ${headings} headings and ${tables} tables`, 'ok');
+  } catch (e) {
+    toast('Could not auto-tag: ' + (e && e.message ? e.message : e), 'err', 6000);
+  }
 }
 
 export async function applyAccessibilityFixes() {

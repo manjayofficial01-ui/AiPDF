@@ -3574,12 +3574,20 @@ async function applyRedactions(sanitize) {
   emit('annots');
 }
 
-async function visualProofForSave(doc, bytes) {
+async function visualProofForSave(doc, bytes, { interactive = true } = {}) {
   if (!doc?.bytes?.length || !bytes?.length) return bytes;
   try {
     setBusy(true, 'Preparing visual proof…');
     const comparison = await buildVisualComparison(doc.bytes, bytes, { doc, scale: 1 });
     if (!comparison.summary.changed) return bytes;
+    // An automated save cannot answer a question only a person can answer,
+    // and it must never override a warning on the user's behalf. The UI's own
+    // blocking rule is applied unchanged — unexplained visual changes stop
+    // the write — and explained changes proceed.
+    if (!interactive) {
+      if (comparison.summary.unexplained) return null;
+      return bytes;
+    }
     return await showTrustPreview(comparison, { docName: doc.name || 'Document' }) ? bytes : null;
   } catch (e) {
     const message = 'Visual verification unavailable — save canceled.';
@@ -3674,7 +3682,7 @@ const EXPORT_WARNING_TEXT = {
  *
  * @returns {Promise<boolean>} true when the write may proceed.
  */
-async function auditBeforeWrite(doc, bytes, warnings = drainExportWarnings()) {
+export async function auditBeforeWrite(doc, bytes, warnings = drainExportWarnings(), { interactive = true } = {}) {
   const verdict = await verifyTextEditsInBytes(doc, bytes);
   const missing = verdict.missing || [];
   const notes = warnings
@@ -3689,6 +3697,12 @@ async function auditBeforeWrite(doc, bytes, warnings = drainExportWarnings()) {
   for (const m of missing) rows.push({ kind: 'missing', text: `page ${m.page + 1}: “${String(m.text).slice(0, 120)}” is NOT in the file that would be saved` });
   for (const n of notes) rows.push({ kind: 'warn', text: n });
   const blocking = missing.length > 0;
+
+  // An automated save cannot ask a question, and it must never answer
+  // "save anyway" on the user's behalf. Refuse, and say exactly why.
+  if (!interactive) {
+    throw new Error(`save refused by the write audit — ${rows.map((r) => r.text).join('; ')}`);
+  }
 
   const go = await showModal({
     title: blocking ? 'Some edits could not be written' : 'This save changes more than it shows',
@@ -3717,9 +3731,9 @@ async function auditBeforeWrite(doc, bytes, warnings = drainExportWarnings()) {
   return go === 'go';
 }
 
-export async function proofForSave(doc, bytes, verify = verifyRedactions) {
+export async function proofForSave(doc, bytes, verify = verifyRedactions, { interactive = true } = {}) {
   const proof = doc.redactionProof || [];
-  if (!proof.length) return visualProofForSave(doc, bytes);
+  if (!proof.length) return visualProofForSave(doc, bytes, { interactive });
   let v;
   try {
     setBusy(true, 'Verifying redactions…');
@@ -3737,7 +3751,13 @@ export async function proofForSave(doc, bytes, verify = verifyRedactions) {
     setDocError(message);
     return null;
   }
-  if (v.ok) { toast(redactionVerdict(v), 'ok', 4000); return visualProofForSave(doc, bytes); }
+  if (v.ok) { toast(redactionVerdict(v), 'ok', 4000); return visualProofForSave(doc, bytes, { interactive }); }
+  // A failed redaction check has no automatic answer. An automated save
+  // refuses; it never picks "save anyway" on the user's behalf.
+  if (!interactive) {
+    setDocError('Redaction check failed — save canceled.');
+    return null;
+  }
   const pages = [...new Set(v.leaks.map((l) => l.page))];
   const leakText = v.leaks.slice(0, 4).map((l) => `"${l.secret.slice(0, 60)}" (page ${l.page + 1})`).join('\n');
   const more = v.leaks.length > 4 ? `\n…and ${v.leaks.length - 4} more` : '';

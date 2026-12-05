@@ -73,7 +73,7 @@ export function renderSidebarChrome() {
     pages: 'Pages', bookmarks: 'Bookmarks', comments: 'Comments', search: 'Search',
     forms: 'Form fields', ocr: 'OCR — scanned pages', fonts: 'Document fonts',
     attachments: 'Attachments', signatures: 'Signatures', layers: 'Layers',
-    assurance: 'Assurance', timeline: 'Version Timeline',
+    assurance: 'Assurance', timeline: 'Version Timeline', project: 'Project',
   };
   $('#sideTitle').textContent = titles[settings.sidebar] || 'Panel';
 }
@@ -85,16 +85,20 @@ export function renderSidebar() {
   if (thumbObserver) thumbObserver.disconnect();
   body.innerHTML = '';
   tools.innerHTML = '';
-  if (!doc || !settings.sidebarOpen) { renderSidebarChrome(); return; }
-  renderSidebarChrome();
-  // Late-registered panels (Assurance / Version Timeline) live in their own
-  // modules. They register through a global table at boot so this file does
-  // not have to import them — that would create an app.js ↔ sidebar cycle.
+  // Late-registered panels (Assurance / Version Timeline / Project) live in
+  // their own modules. They register through a global table at boot so this
+  // file does not have to import them — that would create an app.js ↔
+  // sidebar cycle.
   const extra = window.__aipdfSidePanels && window.__aipdfSidePanels[settings.sidebar];
-  if (typeof extra === 'function') {
+  // The project workspace is a folder of documents on disk, not a view of the
+  // open PDF, so it renders even when no document is open.
+  if (typeof extra === 'function' && (settings.sidebar === 'project' || doc)) {
+    renderSidebarChrome();
     extra(body, tools);
     return;
   }
+  if (!doc || !settings.sidebarOpen) { renderSidebarChrome(); return; }
+  renderSidebarChrome();
   ({ pages: renderThumbs, bookmarks: renderBookmarks, comments: renderComments, search: renderSearchPanel, forms: renderFormsPanel, ocr: renderOcrPanel, fonts: renderFontsPanel, attachments: renderAttachments, signatures: renderSignatures, layers: renderLayers }[settings.sidebar] || renderThumbs)();
 }
 

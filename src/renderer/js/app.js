@@ -54,6 +54,7 @@ import { fuzzyScore } from './fuzzy.js';
 // only reach back into app.js through dynamic imports inside action handlers,
 // so there is no module-evaluation cycle.
 import { initAssurance, openSecurityInspector, openAccessibilityChecker, openTrustCenter, flattenAndSanitize, applyAccessibilityFixes } from './assurance.js';
+import { initProjectPanel } from './project.js';
 import { openTimeline, createCheckpoint, snapshotOnSave, snapshotOnOpen } from './timeline.js';
 import { initPremium, toggleFocusMode, toggleHighContrast, cycleSkin, setSkin, openThemeGallery } from './premium.js';
 
@@ -107,10 +108,11 @@ async function boot() {
   wireGlobal();
   initTooltips();
   initContextMenus();
-  // Register the Assurance / Timeline side panels before the first
+  // Register the Assurance / Timeline / Project side panels before the first
   // renderSidebar(), then apply skins, focus mode, welcome enhancements and
   // the local `window.aipdf` automation surface.
   initAssurance();
+  initProjectPanel();
   initPremium();
   renderAIDockIfNeeded();
   updateStatus();
@@ -1060,6 +1062,7 @@ function buildChrome() {
     ['ocr', 'OCR — scanned pages', 'scan'],
     ['fonts', 'Document fonts', 'font'],
     ['assurance', 'Assurance — security & accessibility', 'shield'],
+    ['project', 'Project — local documents to deliverable', 'file'],
     ['timeline', 'Version Timeline — local history', 'clock'],
     ['ai', 'AI assistant', 'ai'],
   ];
@@ -5997,6 +6000,18 @@ export async function onMenuAction(action, payload) {
     case 'file:openCloud': {
       const { openCloudFromMenu } = await import('./cloudopen.js');
       await openCloudFromMenu();
+      break;
+    }
+    case 'project:open': {
+      setSidebar('project');
+      break;
+    }
+    case 'project:export': {
+      const P = await import('./project.js');
+      const D = await import('./deliverable.js');
+      const p = P.getCurrentProject();
+      if (!p) { toast('Open a project first', 'err'); break; }
+      await D.exportProject(p, { format: 'docx', pick: true });
       break;
     }
     case 'file:openRecent': if (payload) await openDocFromPath(payload); break;

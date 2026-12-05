@@ -641,8 +641,25 @@ ipcMain.handle('dialog:open', async (_e, opts = {}) => {
   return res.canceled ? null : res.filePaths;
 });
 
-ipcMain.handle('dialog:save', async (_e, opts = {}) => {
-  const res = await dialog.showSaveDialog(win, {
+/**
+ * Pick a FOLDER. The folder is granted to the renderer for the session, so
+ * the files inside it stay readable without granting anything outside it.
+ * This is how the local project workspace gets access to the documents it
+ * holds: the user points at the project folder once.
+ */
+ipcMain.handle('dialog:openDir', async (_e, opts = {}) => {
+  const res = await dialog.showOpenDialog(win, {
+    properties: ['openDirectory'],
+    title: opts.title || 'Choose a folder',
+    defaultPath: opts.defaultPath,
+  });
+  if (res.canceled || !res.filePaths.length) return null;
+  const dir = res.filePaths[0];
+  grantDir(dir);
+  return dir;
+});
+
+ipcMain.handle('dialog:save', async (_e, opts = {}) => {  const res = await dialog.showSaveDialog(win, {
     title: opts.title || 'Save PDF',
     defaultPath: opts.defaultPath,
     filters: opts.filters || [{ name: 'PDF Document', extensions: ['pdf'] }],

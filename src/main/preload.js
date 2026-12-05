@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('api', {
   },
 
   openDialog: (opts) => ipcRenderer.invoke('dialog:open', opts),
+  /** Pick a folder; the folder is granted for the session so its files stay readable. */
+  openDirDialog: (opts) => ipcRenderer.invoke('dialog:openDir', opts),
   saveDialog: (opts) => ipcRenderer.invoke('dialog:save', opts),
   messageBox: (opts) => ipcRenderer.invoke('dialog:message', opts),
 

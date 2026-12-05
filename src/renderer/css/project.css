@@ -1,0 +1,184 @@
+/* ── Local project workspace ────────────────────────────────────────────────
+   The Project panel: a folder on disk, its document list and the buttons
+   that turn it into a deliverable.
+
+   Every colour, radius and step comes from app.css's token set — this file
+   defines no palette of its own, so the panel follows the light and dark
+   themes (and the alternative skins) for free.
+
+   House rules honoured here:
+     · every interactive control is at least 24 × 24 CSS px of pointer target
+       (the compact density shrinks --ctl-sm below that, so the size is set
+       explicitly rather than inherited);
+     · no label below 10.5 px — --text-xs is 11 px.
+   ────────────────────────────────────────────────────────────────────────── */
+
+.pj-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+/* ── Project header ─────────────────────────────────────────────────────── */
+
+.pj-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-05);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.pj-title {
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+
+.pj-path {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+
+/* ── Document list ──────────────────────────────────────────────────────── */
+
+.pj-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.pj-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.pj-item-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pj-item-title {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+
+.pj-item-meta {
+  font-size: var(--text-xs);
+  color: var(--text-3);
+}
+
+.pj-item-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 0 0 auto;
+}
+
+/* ── Buttons ────────────────────────────────────────────────────────────── */
+
+.pj-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  background: var(--tool);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out),
+              border-color var(--dur-fast) var(--ease-out);
+}
+
+.pj-btn:hover:not(:disabled) {
+  background: var(--tool-hover);
+}
+
+.pj-btn:disabled {
+  opacity: .38;
+  cursor: not-allowed;
+}
+
+.pj-btn.primary {
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.pj-btn.primary:hover:not(:disabled) {
+  background: var(--accent-solid-hover);
+}
+
+.pj-btn:focus-visible {
+  outline: var(--ring-w) solid var(--ring);
+  outline-offset: var(--ring-offset);
+}
+
+/* ── Actions ────────────────────────────────────────────────────────────── */
+
+.pj-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ── Notes and the empty state ──────────────────────────────────────────── */
+
+.pj-note {
+  font-size: var(--text-xs);
+  line-height: 1.45;
+  color: var(--text-3);
+}
+
+.pj-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
+
+.pj-empty-title {
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--text-1);
+}
+
+.pj-empty .pj-note {
+  color: var(--text-2);
+}
+
+/* The accent is used for one thing only: the fact that the work is local.
+   A soft fill carries the badge without shouting. */
+.pj-badge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  padding: var(--space-05) var(--space-2);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}

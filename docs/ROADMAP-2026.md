@@ -157,6 +157,8 @@ npm run test:page-count        # G17   9 checks
 npm run test:ocr-badge         # G18  10 checks
 npm run test:evidence          # RG4  48 checks (writes dist-evidence/…zip)
 npm run test:ux-verify         # 19 checks (pre-existing chrome gate)
+npm run test:audit             # 2,720 call sites resolve  (exit 0)
+npm run test:audit-control     # 6 checks — the audit still catches real defects
 npm run perf:probe             # writes docs/PERF-BASELINE.json
 ```
 

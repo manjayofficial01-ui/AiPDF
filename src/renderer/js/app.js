@@ -55,6 +55,12 @@ import { openSettingsDialog } from './settings.js';
 import { initAssurance, openSecurityInspector, openAccessibilityChecker, openTrustCenter, flattenAndSanitize, applyAccessibilityFixes } from './assurance.js';
 import { openTimeline, createCheckpoint, snapshotOnSave, snapshotOnOpen } from './timeline.js';
 import { initPremium, toggleFocusMode, toggleHighContrast, cycleSkin, setSkin, openThemeGallery } from './premium.js';
+// v2.30 — three new capability categories from the competitive gap analysis:
+// reusable AI Skills, offline Auto Bookmarks written into the saved PDF, and
+// Hot Folder unattended batch. All are local-first and use existing gates.
+import { openSkillsLibrary, expandTemplate, skillContext } from './skills.js';
+import { detectOutline } from './bookmarks.js';
+import { initHotfolder, addWatcher, removeWatcher, toggleWatcher, hotfolderState, clearHotfolderHistory, subscribeHotfolder } from './hotfolder.js';
 
 // Ribbon tabs, in Foxit's order: Home, View, Comment, Edit, Organize,
 // Protect, Convert, Forms — with AI as our own final tab. (View and Convert
@@ -111,6 +117,8 @@ async function boot() {
   // the local `window.aipdf` automation surface.
   initAssurance();
   initPremium();
+  // Hot Folder watchers resume from local settings; no network, no telemetry.
+  initHotfolder().catch((e) => console.warn('hot folder init failed', e));
   renderAIDockIfNeeded();
   updateStatus();
 
@@ -2324,6 +2332,10 @@ function commitSavedBytes(doc, bytes) {
   if (dropped.size) doc.annots = (doc.annots || []).filter((a) => !dropped.has(a.id));
   doc.textEdits = [];
   doc.stamps = [];
+  // Auto-generated bookmarks are now IN the saved bytes. Clearing the model
+  // copy prevents a second Save from re-writing the outline from stale page
+  // indices — the same re-apply class of bug as rotate/crops/stamps.
+  doc.autoOutline = null;
   doc.newFields = [];
   doc.pageOps = null;
   doc.pageRotate = {};
@@ -3332,6 +3344,91 @@ async function unlockFormsDialog() {
   doc.fields = unlockFormsPlan(doc.fields || []);
   markDirty('forms');
   toast('Form fields unlocked — save to write the file', 'ok');
+}
+
+/** Hot Folder manager — pick a watched directory, an output directory and a
+ *  saved batch recipe, then let the main-process watcher feed new PDFs to the
+ *  same batch engine the on-demand workbench uses. */
+async function openHotFolderDialog() {
+  const state = hotfolderState();
+  const body = el('div', { class: 'hf-body' });
+  const list = el('div', { class: 'hf-list' });
+
+  const render = () => {
+    const s = hotfolderState();
+    list.innerHTML = '';
+    if (!s.watchers.length) {
+      list.appendChild(el('p', { class: 'hint', text: 'No watched folders yet. Add one to process PDFs automatically when they appear.' }));
+    }
+    for (const w of s.watchers) {
+      const toggle = el('button', {
+        class: 'btn sm', text: w.enabled ? 'Pause' : 'Resume',
+        onclick: async () => { await toggleWatcher(w.id, !w.enabled); render(); },
+      });
+      const del = el('button', {
+        class: 'btn sm danger', text: 'Remove',
+        onclick: async () => { await removeWatcher(w.id); render(); },
+      });
+      list.appendChild(el('div', { class: 'hf-row' }, [
+        el('div', { class: 'hf-row-main' }, [
+          el('strong', { text: w.name }),
+          el('span', { class: 'hf-path', text: w.dir }),
+          el('span', { class: 'hint', text: `Recipe: ${w.recipe.name} · ${w.recipe.steps.length} step(s)` }),
+        ]),
+        el('div', { class: 'hf-row-actions' }, [toggle, del]),
+      ]));
+    }
+    if (s.history.length) {
+      const h = el('div', { class: 'hf-history' }, [el('h4', { text: 'Recent activity' })]);
+      for (const r of s.history.slice(0, 12)) {
+        h.appendChild(el('div', { class: `hf-hist-row ${r.status}` }, [
+          el('span', { text: r.file }),
+          el('span', { class: 'hf-status', text: r.status === 'done' ? (r.summary || 'Done') : r.status === 'failed' ? r.error : 'Processing…' }),
+        ]));
+      }
+      h.appendChild(el('button', { class: 'btn sm', text: 'Clear history', onclick: () => { clearHotfolderHistory(); render(); } }));
+      list.appendChild(h);
+    }
+  };
+  render();
+  subscribeHotfolder(() => render());
+
+  const addBtn = el('button', {
+    class: 'btn primary', text: 'Add watched folder…',
+    onclick: async () => {
+      const dir = await window.api.pickFolder({ title: 'Choose the folder to watch' });
+      if (!dir) return;
+      const recipes = (await window.api.storeGet('batchRecipes', [])) || [];
+      const recipeItems = Array.isArray(recipes) && recipes.length ? recipes : [{ id: 'default', name: 'Number and sanitize', steps: [{ id: 'sanitize', params: {} }, { id: 'addPageNumbers', params: { formatId: 'n-of-N' } }] }];
+      const choice = await showModal({
+        title: 'New Hot Folder', width: 'wide',
+        body: el('div', { class: 'hf-add' }, [
+          el('p', { class: 'hint', text: `Watching: ${dir}` }),
+          el('p', { class: 'hint', text: 'New PDFs are processed with a saved recipe and written beside the source. Nothing is uploaded.' }),
+          ...recipeItems.map((r, i) => el('label', { class: 'hf-recipe' }, [
+            el('input', { type: 'radio', name: 'hf-recipe', value: String(i), checked: i === 0 ? true : false }),
+            el('span', { text: `${r.name} — ${(r.steps || []).length} step(s)` }),
+          ])),
+        ]),
+        buttons: [{ label: 'Cancel', value: false }, { label: 'Start watching', value: true, kind: 'primary', default: true }],
+      });
+      if (!choice) return;
+      const checked = document.querySelector('input[name="hf-recipe"]:checked');
+      const idx = checked ? Number(checked.value) : 0;
+      try {
+        await addWatcher({ id: `hot-${Date.now().toString(36)}`, name: dir.split(/[\\/]/).pop() || dir, dir, outDir: dir, recipe: recipeItems[idx] || recipeItems[0], enabled: true });
+        toast('Hot Folder is watching — drop a PDF into the folder.', 'ok');
+        render();
+      } catch (e) { toast(e.message || String(e), 'err'); }
+    },
+  });
+
+  body.append(list, el('div', { class: 'hf-actions' }, [addBtn]));
+  await showModal({
+    title: 'Hot Folder — unattended batch', width: 'wide', body,
+    buttons: [{ label: 'Done', value: 'done', kind: 'primary', default: true }],
+  });
+  subscribeHotfolder(null);
 }
 
 async function automateDialog() {
@@ -5357,6 +5454,9 @@ export const COMMANDS = [
   ['Assurance', 'Trust Center', 'lock', 'assurance:trust'],
   ['Assurance', 'Open Assurance panel', 'shield', 'view:assurance'],
   ['Assurance', 'Open Version Timeline panel', 'clock', 'view:timeline'],
+  ['AI', 'My AI Skills…', 'sparkle', 'ai:skills'],
+  ['Edit PDF', 'Auto Bookmarks from headings…', 'book', 'docs:bookmarks'],
+  ['Documents', 'Hot Folder — watch a folder…', 'layers', 'docs:hotfolder'],
   ['Export', 'Export text…', 'download', 'export:text'],
   ['Export', 'Export pages as images…', 'image', 'export:images'],
   ['Export', 'Export comments…', 'comments', 'export:comments'],
@@ -6265,6 +6365,17 @@ export async function onMenuAction(action, payload) {
 
     /* ── Documents: Stirling-PDF-style batch tools ─────────────────────── */
     case 'docs:batch': await openBatchWorkbench(); break;
+    case 'docs:bookmarks': {
+      if (!doc) { toast('Open a PDF first.', 'warn'); break; }
+      const plan = await detectOutline(doc.pdf, {});
+      if (!plan || !plan.count) { toast('No clear headings found — no bookmarks were added.', 'warn'); break; }
+      doc.autoOutline = plan;
+      pushHistory('Auto bookmarks');
+      markDirty('auto bookmarks', doc);
+      toast(`${plan.count} bookmark${plan.count === 1 ? '' : 's'} ready — Save to write them into the PDF.`, 'ok');
+      break;
+    }
+    case 'docs:hotfolder': await openHotFolderDialog(); break;
     case 'docs:compare': await compareDocuments(); break;
     case 'docs:overlay': await overlayDialog(); break;
     case 'docs:scale': await scaleDialog(); break;
@@ -6299,6 +6410,17 @@ export async function onMenuAction(action, payload) {
     case 'export:images': await exportImages(); break;
     case 'export:comments': await exportComments(); break;
 
+    case 'ai:skills': {
+      if (!doc) { toast('Open a PDF first, then choose a skill.', 'warn'); break; }
+      const selection = String(window.getSelection()?.toString() || '');
+      const result = await openSkillsLibrary(doc, (skill, target) => {
+        const prompt = expandTemplate(skill.prompt, skillContext(target, selection));
+        window.__aipdfSkillPrompt = prompt;
+        ask(prompt, skill.scope);
+      });
+      if (result && result.ran) toast('Skill sent to AI — see the AI panel.', 'info');
+      break;
+    }
     case 'ai:ask': openAIDock(); break;
     case 'ai:agent': state.ai.mode = 'agent'; openAIDock(); break;
     case 'ai:planEdit': {

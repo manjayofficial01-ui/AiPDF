@@ -60,7 +60,7 @@ export const DEFAULT_SETTINGS = {
   // How the ribbon labels its buttons. `auto` shows a text label only under
   // the large primary tools; `always` labels every button; `never` is the
   // original icon-only ribbon.
-  ribbonLabels: 'auto',          // auto | always | never
+  ribbonLabels: 'never',         // never (icon-only + hover tooltip) | auto | always
   // Reopen on the ribbon tab you left, instead of always starting on Home.
   restoreRibbonTab: true,
   lastRibbonTab: 'Home',

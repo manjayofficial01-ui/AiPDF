@@ -120,6 +120,65 @@ function fontVariant(family = 'Helvetica', bold = false, italic = false) {
 
 function obj(doc, v) { return doc.context.obj(v); }
 
+/**
+ * Auto Bookmarks — write a /Outlines tree from doc.autoOutline into the saved
+ * file. Kept beside writeOCProperties because it uses the same low-level
+ * catalog-object pattern. Best-effort: a malformed model never aborts a save.
+ *
+ * `indexMap` maps original page indices to the rebuilt page order (page ops,
+ * inserts and deletes shift them). Nodes are emitted depth-first; siblings
+ * are linked with /Prev /Next and parents carry /First /Last /Count.
+ */
+function writeAutoOutline(target, doc, indexMap) {
+  const roots = doc.autoOutline && Array.isArray(doc.autoOutline.nodes) ? doc.autoOutline.nodes : null;
+  if (!roots || !roots.length) return 0;
+  const pages = target.getPages();
+  let emitted = 0;
+  const N = (s) => PDFName.of(s);
+
+  const build = (nodes, parentRef) => {
+    const entries = [];
+    for (const node of nodes) {
+      const srcIndex = Number(node.page) || 0;
+      const newIndex = indexMap && indexMap.has(srcIndex) ? indexMap.get(srcIndex) : srcIndex;
+      const page = pages[newIndex] || pages[srcIndex];
+      if (!page) continue;
+      const y = Number(node.y);
+      const top = Number.isFinite(y) ? Math.max(0, Math.min(page.getSize().height, y)) : page.getSize().height;
+      const dest = obj(target, [page.ref, N('XYZ'), PDFNumber.of(Number(node.x) || 0), PDFNumber.of(top), PDFNumber.of(0)]);
+      const children = Array.isArray(node.children) ? node.children : [];
+      const dict = obj(target, { Title: PDFString.of(String(node.title || 'Untitled').slice(0, 140)) });
+      const ref = target.context.register(dict);
+      dict.set(N('Parent'), parentRef);
+      dict.set(N('Dest'), dest);
+      const kids = build(children, ref);
+      if (kids.length) {
+        dict.set(N('First'), kids[0].ref);
+        dict.set(N('Last'), kids[kids.length - 1].ref);
+        dict.set(N('Count'), PDFNumber.of(kids.length));
+      }
+      entries.push({ dict, ref });
+      emitted++;
+    }
+    // /Prev and /Next need both neighbours, so link once the level is built.
+    for (let i = 0; i < entries.length; i++) {
+      if (i > 0) entries[i].dict.set(N('Prev'), entries[i - 1].ref);
+      if (i < entries.length - 1) entries[i].dict.set(N('Next'), entries[i + 1].ref);
+    }
+    return entries;
+  };
+
+  const rootDict = obj(target, { Type: N('Outlines') });
+  const rootRef = target.context.register(rootDict);
+  const kids = build(roots, rootRef);
+  if (!kids.length) return 0;
+  rootDict.set(N('First'), kids[0].ref);
+  rootDict.set(N('Last'), kids[kids.length - 1].ref);
+  rootDict.set(N('Count'), PDFNumber.of(emitted));
+  target.catalog.set(N('Outlines'), rootRef);
+  return emitted;
+}
+
 function setAnnots(doc, page, refs) {
   if (!refs.length) {
     if (page.node.has(PDFName.of('Annots'))) page.node.delete(PDFName.of('Annots'));
@@ -1647,6 +1706,13 @@ export async function buildPdf(doc, opts = {}) {
   }
   target.setProducer('AiPDF Editor');
   target.setModificationDate(new Date());
+
+  /* Auto Bookmarks — generated locally, written last so page refs are final.
+     Best-effort: a bad model logs and leaves the file otherwise intact. */
+  if (doc.autoOutline) {
+    try { writeAutoOutline(target, doc, indexMap); }
+    catch (e) { console.warn('auto outline write failed', e); }
+  }
 
   /* Encryption — AES-256 by default (ISO 32000-2 recommended cipher). */
   if (opts.password || opts.ownerPassword) {

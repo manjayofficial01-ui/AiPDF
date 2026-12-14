@@ -1217,6 +1217,12 @@ export function renderAIDock() {
         el('button', { class: 'ai-chip', text: 'Contract review', title: 'AI Contract Intelligence: parties, key terms, risk flags.', onclick: () => import('./contract.js').then((m) => m.runContractReview()).catch((e) => toast('Contract review failed: ' + (e.message || e), 'err', 5000)) }),
         el('button', { class: 'ai-chip', text: 'Outline', title: 'Clickable hierarchical outline of the document.', onclick: () => outline() }),
         el('button', {
+          class: 'ai-chip',
+          text: 'My Skills',
+          title: 'Reusable, locally stored prompts — run a trusted skill on this document.',
+          onclick: () => import('./app.js').then((m) => m.onMenuAction('ai:skills')).catch((e) => toast('Could not open skills: ' + (e.message || e), 'err', 5000)),
+        }),
+        el('button', {
           class: 'ai-chip' + (settings.ai.smartContext ? ' on' : ''),
           text: settings.ai.smartContext ? 'Smart context: on' : 'Smart context: off',
           title: 'When on, only the pages most relevant to your question are sent to the model.',

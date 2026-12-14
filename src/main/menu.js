@@ -493,6 +493,7 @@ function buildMenu(send, opts = {}) {
         { label: 'Split Document…', click: () => send('page:split') },
         { label: 'Split by Top-Level Bookmarks', click: () => send('page:splitBookmarks') },
         { label: 'Split by Blank Pages', click: () => send('page:splitBlank') },
+        { label: 'Auto Bookmarks from Headings…', click: () => send('docs:bookmarks') },
       ],
     },
     {
@@ -533,6 +534,7 @@ function buildMenu(send, opts = {}) {
         { label: 'Document Information…', click: () => send('docs:info') },
         { type: 'separator' },
         { label: 'Automate (Pipeline)…', click: () => send('docs:automate') },
+        { label: 'Hot Folder — watch a folder…', click: () => send('docs:hotfolder') },
       ],
     },
     {
@@ -595,6 +597,7 @@ function buildMenu(send, opts = {}) {
         { type: 'separator' },
         { label: 'Contract Review…', click: () => send('ai:contract') },
         { label: 'Document Outline', click: () => send('ai:outline') },
+        { label: 'My AI Skills…', click: () => send('ai:skills') },
         { type: 'separator' },
         { label: 'Configure AI…', click: () => send('ai:settings') },
       ],

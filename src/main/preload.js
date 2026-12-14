@@ -20,6 +20,11 @@ contextBridge.exposeInMainWorld('api', {
   fileExists: (filePath) => ipcRenderer.invoke('fs:exists', filePath),
   /** size + mtime for the PDF thumbnail cache key; same grants as readFile. */
   fileStat: (filePath) => ipcRenderer.invoke('fs:stat', filePath),
+  /** Hot Folder — the picker grants the watch directory. */
+  pickFolder: (opts) => ipcRenderer.invoke('dialog:folder', opts),
+  hotfolderStart: (id, dir) => ipcRenderer.invoke('hotfolder:start', { id, dir }),
+  hotfolderStop: (id) => ipcRenderer.invoke('hotfolder:stop', id),
+  hotfolderList: () => ipcRenderer.invoke('hotfolder:list'),
   /** Allowlisted external links only (project website / Windows default apps). */
   openExternal: (url) => ipcRenderer.invoke('app:openExternal', url),
   /** Previous saved revision of a document, if a .bak of it exists. */
@@ -56,6 +61,7 @@ contextBridge.exposeInMainWorld('api', {
       'menu:action',
       'app:openPath',
       'app:willClose',
+      'hotfolder:file',
     ];
     if (!allowed.includes(channel)) return () => {};
     const listener = (_e, ...args) => handler(...args);

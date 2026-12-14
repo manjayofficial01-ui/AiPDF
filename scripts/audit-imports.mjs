@@ -144,16 +144,68 @@ for (const f of files) {
   }
 
   /* Names introduced by parameter lists (callbacks, destructuring) and by
-     object-literal method definitions are bindings too. */
+     object-literal method definitions are bindings too.
+
+     The old regex `\(([^()]*)\)` could not span a nested `()` default (e.g.
+     `shouldPause = async () => false`) or a `.bind(...)` default, and taking
+     the LAST whitespace token of `name = default` bound the default instead
+     of the name (`verify = verifyRedactions` bound `verifyRedactions`).
+     Walk parentheses with a depth counter instead, and accept a parameter
+     list only when it is a function declaration/expression or an arrow.
+     That avoids mistaking `if (x) {` for a parameter list. */
   const extra = new Set();
-  const rxFn = /(?:function\s*\*?\s*[A-Za-z0-9_$]*\s*)?\(([^()]*)\)\s*(?:=>|\{)/g;
-  let pm;
-  while ((pm = rxFn.exec(raw)) !== null) {
-    for (const part of pm[1].split(',')) {
-      const seg = part.replace(/[{}[\].\s]/g, ' ').trim().split(/\s+/).pop();
-      if (seg && /^[A-Za-z0-9_$]+$/.test(seg) && seg !== 'async') extra.add(seg);
+  const addParams = (text) => {
+    let depth = 0, start = 0;
+    const parts = [];
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (c === '(' || c === '[' || c === '{') depth++;
+      else if (c === ')' || c === ']' || c === '}') depth--;
+      else if (c === ',' && depth === 0) { parts.push(text.slice(start, i)); start = i + 1; }
     }
+    parts.push(text.slice(start));
+    for (let part of parts) {
+      part = part.trim();
+      if (!part) continue;
+      // Cut the default value at the first top-level '='.
+      depth = 0;
+      let cut = -1;
+      for (let i = 0; i < part.length; i++) {
+        const c = part[i];
+        if (c === '(' || c === '[' || c === '{') depth++;
+        else if (c === ')' || c === ']' || c === '}') depth--;
+        else if (c === '=' && depth === 0) { cut = i; break; }
+      }
+      if (cut >= 0) part = part.slice(0, cut).trim();
+      part = part.replace(/^\.\.\./, '').trim();
+      // A destructured parameter ({a, b = x}) is itself a binding group.
+      if (part.startsWith('{') && part.endsWith('}')) {
+        addParams(part.slice(1, -1));
+        continue;
+      }
+      if (part.includes(':')) part = part.split(':').pop().trim(); // {a: b} → b
+      const m = /^([A-Za-z0-9_$]+)/.exec(part);
+      if (m && m[1] !== 'async') extra.add(m[1]);
+    }
+  };
+  for (let i = 0; i < raw.length; i++) {
+    if (raw[i] !== '(') continue;
+    let depth = 0, k = i;
+    for (; k < raw.length; k++) {
+      if (raw[k] === '(') depth++;
+      else if (raw[k] === ')') { depth--; if (depth === 0) break; }
+    }
+    if (depth !== 0) continue;
+    const before = raw.slice(0, i);
+    const isFn = /function\s*\*?\s*[A-Za-z0-9_$]*\s*$/.test(before);
+    const isArrow = /^\s*=>/.test(raw.slice(k + 1));
+    // Object-literal / class methods: `foo(...) {` or `async foo(...) {`.
+    const isMethod = /[{,;\n]\s*(?:async\s+)?[A-Za-z0-9_$]+\s*$/.test(before) && /^\s*\{/.test(raw.slice(k + 1));
+    if (!isFn && !isArrow && !isMethod) continue;
+    addParams(raw.slice(i + 1, k));
   }
+  // Named function expressions such as addEventListener('focus', function onFocus(){…}).
+  for (const m of raw.matchAll(/function\s*\*?\s*([A-Za-z0-9_$]+)\s*\(/g)) extra.add(m[1]);
   for (const m of raw.matchAll(/[{,;\n]\s*(?:async\s+)?([A-Za-z0-9_$]+)\s*\([^)]*\)\s*\{/g)) extra.add(m[1]);
   {
     const rx = /(?:const|let|var)\s*\{/g;

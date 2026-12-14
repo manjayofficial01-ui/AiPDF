@@ -859,6 +859,78 @@ ipcMain.handle('store:set', (_e, key, value) => {
   return true;
 });
 
+/* ---------------------------------------------------- Hot Folder watcher
+   User-chosen directories only. The renderer never names a path the user did
+   not pick in a dialog: every watch call checks the same grant set as fs:read,
+   and the dialog handler below calls grantDir() for the chosen folder. Events
+   are debounced and deduped (Windows fires several events per copy) and only
+   *.pdf files that are stable for one tick are announced. No file is read or
+   written in the main process — the renderer uses the existing fs:read/write
+   grant-checked channels, so the trust boundary stays in one place. */
+
+const hotWatchers = new Map();   // id -> { watcher, dir, seen:Set, timer }
+
+ipcMain.handle('dialog:folder', async (_e, opts = {}) => {
+  const res = await dialog.showOpenDialog(win, {
+    properties: ['openDirectory'],
+    defaultPath: opts.defaultPath,
+    title: opts.title || 'Choose a folder',
+  });
+  if (!res.canceled && res.filePaths && res.filePaths[0]) {
+    grantDir(res.filePaths[0]);
+    return res.filePaths[0];
+  }
+  return null;
+});
+
+ipcMain.handle('hotfolder:start', async (_e, { id, dir } = {}) => {
+  const target = normPath(dir);
+  if (!dir || !pathGranted(dir)) return { ok: false, error: 'Choose the folder with the folder picker first.' };
+  await hotfolderStop(id);
+  let watcher;
+  try {
+    watcher = fs.watch(target, { persistent: false }, () => {
+      const state = hotWatchers.get(id);
+      if (!state) return;
+      clearTimeout(state.timer);
+      state.timer = setTimeout(() => {
+        try {
+          for (const name of fs.readdirSync(target)) {
+            if (!/\.pdf$/i.test(name) || state.seen.has(name)) continue;
+            const full = path.join(dir, name);
+            try {
+              const st = fs.statSync(full);
+              if (!st.isFile() || st.size === 0) continue;
+              state.seen.add(name);
+              if (win && !win.isDestroyed()) win.webContents.send('hotfolder:file', { id, path: full, name, size: st.size, mtimeMs: st.mtimeMs });
+            } catch { /* file vanished mid-copy */ }
+          }
+        } catch { /* directory disappeared */ }
+      }, 400);
+    });
+    // Seed with what is already there so existing files are not reprocessed.
+    const seen = new Set(fs.readdirSync(target).filter((n) => /\.pdf$/i.test(n)));
+    hotWatchers.set(id, { watcher, dir: target, seen, timer: null });
+    return { ok: true, id };
+  } catch (err) {
+    try { watcher && watcher.close(); } catch { /* ignore */ }
+    return { ok: false, error: String(err && err.message ? err.message : err) };
+  }
+});
+
+async function hotfolderStop(id) {
+  const state = hotWatchers.get(id);
+  if (!state) return false;
+  clearTimeout(state.timer);
+  try { state.watcher.close(); } catch { /* ignore */ }
+  hotWatchers.delete(id);
+  return true;
+}
+
+ipcMain.handle('hotfolder:stop', (_e, id) => hotfolderStop(id));
+
+ipcMain.handle('hotfolder:list', () => Array.from(hotWatchers.keys()));
+
 /* ---------------------------------------------------------- AI proxy
    The renderer talks to OpenAI-compatible endpoints through the main process.
    Running the HTTP call here (a) sidesteps renderer CORS — many self-hosted and

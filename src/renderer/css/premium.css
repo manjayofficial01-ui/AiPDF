@@ -1226,3 +1226,118 @@ html[data-skin="contrast"] .welcome-inner { border-width: 2px; }
 html[data-skin="contrast"] .th-card,
 html[data-skin="contrast"] .th-mode,
 html[data-skin="contrast"] .th-preview { border-width: 2px; }
+
+/* ── v2.30 capability surfaces — AI Skills / Auto Bookmarks / Hot Folder ──
+   Dense-desktop regime (13–14px body). Every value comes from the existing
+   semantic token scale: 4px spacing grid, 4/6/10px radius, no raw colour.
+   .modal-body is a flex column, so scrollable children pin their height.     */
+
+.skills-body, .hf-body { display: flex; flex-direction: column; gap: var(--space-3); flex: 0 0 auto; min-height: 0; }
+.skills-list, .hf-list {
+  flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--space-1);
+  max-height: 220px; overflow-y: auto; padding: var(--space-1);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
+.skills-row {
+  flex: 0 0 auto; display: flex; flex-direction: column; align-items: stretch;
+  gap: var(--space-05); text-align: left; width: 100%;
+  padding: var(--space-2) var(--space-3); border: 1px solid transparent;
+  border-radius: var(--radius-sm); background: transparent; color: var(--text-1);
+  cursor: pointer; font: inherit;
+}
+.skills-row:hover { background: var(--accent-softer); }
+.skills-row:focus-visible { outline: 2px solid var(--accent-solid); outline-offset: 1px; }
+.skills-row.selected { background: var(--accent-soft); border-color: var(--border-strong); }
+.skills-row-name { font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.skills-row-hint { font-size: var(--text-xs); color: var(--text-3); }
+.skills-form { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--space-2); }
+.skills-field { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--space-1); }
+.skills-field > span { font-size: var(--text-xs); font-weight: var(--weight-medium); color: var(--text-2); }
+.skills-field .input { flex: 0 0 auto; }
+.skills-prompt { resize: vertical; min-height: 88px; line-height: var(--leading-normal); }
+
+.hf-row {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+  gap: var(--space-3); padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+.hf-row-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--space-05); }
+.hf-row-main strong { font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--text-1); }
+.hf-path, .hf-status {
+  font-size: var(--text-xs); color: var(--text-3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.hf-row-actions { flex: 0 0 auto; display: flex; gap: var(--space-2); }
+.hf-actions { flex: 0 0 auto; display: flex; justify-content: flex-end; padding-top: var(--space-1); }
+.hf-history { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-2); }
+.hf-history h4 { margin: 0; font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--text-1); }
+.hf-hist-row {
+  flex: 0 0 auto; display: flex; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-1) var(--space-2); border-radius: var(--radius-xs);
+  background: var(--accent-softer); font-size: var(--text-xs); color: var(--text-2);
+}
+.hf-hist-row.failed { background: var(--danger-soft, var(--accent-softer)); }
+.hf-hist-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hf-add { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--space-2); }
+.hf-recipe { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--text-1); }
+.hf-recipe input { flex: 0 0 auto; }
+
+@media (max-width: 1000px) {
+  .skills-list, .hf-list { max-height: 180px; }
+  .hf-row { align-items: flex-start; flex-direction: column; }
+  .hf-row-actions { align-self: flex-end; }
+}
+
+/* ── Icon-only ribbon + stable resize (user decision, 2026-12-15) ─────────
+   Tools are icons; the tool name lives in the hover/focus tooltip (the
+   `data-tip` channel already renders "Hand · Space", "Select · V", …).
+   The legacy `.rbtn.large .rlabel` text made the ribbon wider and, because
+   `.rgroup` was allowed to shrink (flex 0 1 auto + min-width:0), every group
+   compressed instead of the ribbon scrolling — labels and icons overlapped
+   at narrow widths. Pin group/row/button widths so the ribbon is the single
+   scroll surface. No rule here changes which action a button performs.       */
+.rbtn .rlabel, .rbtn.large .rlabel, .rbtn .rkey, .rbtn.large .rkey {
+  display: none !important;
+}
+.ribbon .rgroup {
+  flex: 0 0 auto;
+  min-width: max-content;
+}
+.ribbon .rrow {
+  flex: 0 0 auto;
+  min-width: max-content;
+}
+.ribbon .rbtn, .ribbon .qbtn, .ribbon .icon-btn { flex: 0 0 auto; }
+/* The ribbon scrolls on the X axis; keep its scrollbar inside the band so it
+   cannot sit on top of the ruler strip below at narrow widths. */
+.ribbon { overflow-x: auto; overflow-y: hidden; }
+.ribbon::-webkit-scrollbar { height: 6px; }
+.menubar { min-width: 0; }
+.menubar .quick, .menubar .mb-right { flex: 0 0 auto; }
+.menubar .modes { flex: 1 1 0; min-width: 0; overflow-x: auto; overflow-y: hidden; }
+
+/* One icon size for EVERY tool in the toolbar chrome. `--ctl-ring` (16px) is
+   the size JS already passes to svgIcon(); legacy rules scattered 17/18/19/
+   20px across `.rbtn` / `.rbtn.large`, so quick-access and ribbon icons did
+   not match. Scoped to tool controls only — the 11px #stLocalIc status glyph
+   is a decorative chip, not a tool. */
+.menubar .qbtn svg,
+.menubar .icon-btn svg,
+.menubar .ico svg,
+.ribbon .rbtn svg,
+.ribbon .rbtn.large svg,
+.ribbon .rbtn.wide svg,
+.ribbon .icon-btn svg {
+  width: var(--ctl-ring);
+  height: var(--ctl-ring);
+  flex: none;
+}
+
+/* Inline skill-management actions sit directly under the form they mutate;
+   only the Run action lives in the modal footer (one primary CTA per view). */
+.skills-actions {
+  flex: 0 0 auto; display: flex; justify-content: flex-end; gap: var(--space-2);
+  padding-top: var(--space-1); border-top: 1px solid var(--border);
+}

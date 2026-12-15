@@ -8,7 +8,10 @@
 
 **🌐 The whole editor also runs in your browser, free: [aipdf-editor-swart.vercel.app](https://aipdf-editor-swart.vercel.app)** — open it, drag in a PDF, edit, save back to your computer. Nothing is uploaded, nothing is installed. Works on Windows, macOS, Linux and ChromeOS. ([What's different on the web](#aipdf-editor-web))
 
-**Author / VibeCoder:** [Manjay Dongol](https://github.com/manjayofficial01-ui) &nbsp;·&nbsp; **Country:** <img src="https://flagcdn.com/w40/np.png" width="22" height="26" alt="Flag of Nepal"> 🇳🇵 Nepal &nbsp;·&nbsp; **Source:** [github.com/manjayofficial01-ui/AiPDF](https://github.com/manjayofficial01-ui/AiPDF) &nbsp;·&nbsp; **Licence:** [MIT License](LICENSE)
+**Author / VibeCoder:** [Manjay Dongol](https://github.com/manjayofficial01-ui) &nbsp;·&nbsp; 
+**Country:** <img src="https://flagcdn.com/w40/np.png" width="22" height="26" alt="Flag of Nepal"> 🇳🇵 Nepal &nbsp;·&nbsp; 
+**Source:** [github.com/manjayofficial01-ui/AiPDF](https://github.com/manjayofficial01-ui/AiPDF) &nbsp;·&nbsp; 
+**Licence:** [MIT License](LICENSE)
 
 A modern, Electron‑based PDF **viewer and editor** for Windows — one fast,
 local‑first desktop app that studies the category leaders (Adobe Acrobat,

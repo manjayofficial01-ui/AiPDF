@@ -1237,7 +1237,7 @@ const TOOL_KEYS = {
  *  'never'  — the original icon-only ribbon.
  *  Stored in settings.ribbonLabels and applied by applyChrome(). */
 function ribbonLabelMode() {
-  const m = settings.ribbonLabels || 'auto';
+  const m = settings.ribbonLabels || 'never';
   return m === 'always' || m === 'never' ? m : 'auto';
 }
 

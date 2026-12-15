@@ -98,7 +98,7 @@ await ev(`(async function(){
   s.settings.ribbonMode = 'expanded';
   s.settings.theme = 'light';
   s.settings.density = 'comfortable';
-  s.settings.ribbonLabels = 'auto';
+  s.settings.ribbonLabels = 'never';
   s.settings.lastRibbonTab = 'Home';
   s.settings.restoreRibbonTab = false;
   s.settings.tool = 'select';

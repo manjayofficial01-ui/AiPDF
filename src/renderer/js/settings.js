@@ -155,12 +155,6 @@ function buildAppearance(W) {
       ['comfortable', 'Comfortable'],
       ['compact', 'Compact'],
     ], W.set('density', ['applyChrome']))));
-  g.appendChild(row('Ribbon labels',
-    select(val('ribbonLabels'), [
-      ['never', 'Icons only (name on hover)'],
-      ['auto', 'Automatic'],
-      ['always', 'Always show'],
-    ], W.set('ribbonLabels', ['applyChrome']))));
   g.appendChild(row('Reopen on the last ribbon tab',
     toggle(val('restoreRibbonTab'), 'Reopen on the last ribbon tab', W.set('restoreRibbonTab', ['renderRibbon']))));
   g.appendChild(row('Default highlight colour',

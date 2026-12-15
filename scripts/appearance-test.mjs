@@ -24,6 +24,8 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ICON_PATHS } from '../src/renderer/js/icons.js';
+import { iconBBox, KEYLINE } from './icon-bounds.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -99,6 +101,26 @@ const compCss = cssSrc.slice(cssSrc.indexOf('── 3. Base'));
 check('every hue-skin component literal follows the palette accent (no raw indigo/teal)',
   compCss.length > 1000
   && !/rgba\(51,\s*88,\s*212/.test(compCss) && !/rgba\(15,\s*138,\s*131/.test(compCss));
+
+/* One icon family means one visual size: the SVG box alone is not enough when
+   glyphs inside it span 9–22 units (a 9px cursor next to a 17px crop at the
+   same 20px box). Every path is fitted by its FIT transform to the same
+   18×18 keyline box, centred on (12,12). */
+const iconsSrc = read('src/renderer/js/icons.js');
+const fitBlock = iconsSrc.slice(iconsSrc.indexOf('const FIT = {'), iconsSrc.indexOf('};', iconsSrc.indexOf('const FIT = {')));
+const iconFitBad = [];
+for (const [name, d] of Object.entries(ICON_PATHS)) {
+  const m = new RegExp(`\\b${name}: \\[([^\\]]+)\\]`).exec(fitBlock);
+  if (!m) { iconFitBad.push(`${name}: no FIT entry`); continue; }
+  const [sc, tx, ty] = m[1].split(',').map(Number);
+  const b = iconBBox(d);
+  const w = b.w * sc, h = b.h * sc;
+  const cx = b.cx * sc + tx, cy = b.cy * sc + ty;
+  if (Math.abs(Math.max(w, h) - KEYLINE) > 0.05) iconFitBad.push(`${name}: ${Math.max(w, h).toFixed(2)} ≠ ${KEYLINE}`);
+  if (Math.abs(cx - 12) > 0.05 || Math.abs(cy - 12) > 0.05) iconFitBad.push(`${name}: centre ${cx.toFixed(2)},${cy.toFixed(2)}`);
+}
+check('every icon glyph is fitted to the same optical keyline (one visual size)', iconFitBad.length === 0,
+  iconFitBad.slice(0, 4).join('; ') || `${Object.keys(ICON_PATHS).length} icons → ${KEYLINE}×${KEYLINE} box, centred`);
 
 /* ── 3. Live: real Electron window ──────────────────────────────────────── */
 

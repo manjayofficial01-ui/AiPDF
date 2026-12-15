@@ -129,6 +129,126 @@ const P = {
   pin: 'M9 3h6l-1 6 4 3v2H6v-2l4-3zM12 14v7',
 };
 
+/* Optical fit: [scale, tx, ty] per glyph, generated from each path's stroke
+   centre-line bounding box (scripts/icon-bounds). Every glyph is scaled
+   uniformly so its ink spans the same 18×18 keyline box and is centred on
+   (12,12) in the 24×24 grid. svgIcon() divides the stroke width by the scale,
+   so every icon renders with the same stroke weight however much it grew or
+   shrank. Do not hand-edit: regenerate after changing a path. */
+const FIT = {
+  open: [1.125, -0.375, -1.5],
+  save: [1, 0, 0],
+  print: [0.9, 1.2, 1.2],
+  undo: [0.9734, 0.0798, -0.5844],
+  redo: [0.9734, 0.5583, -0.5844],
+  pages: [1, 0, 0],
+  comments: [1, 0, 0],
+  search: [1, 0, 0],
+  bookmark: [1, 0, 0],
+  ai: [0.973, -1.5, 0.0811],
+  highlight: [1.125, -1.5, -4.5938],
+  underline: [1.125, -1.5, -1.5],
+  strikeout: [1.1864, -2.2372, -2.7286],
+  squiggly: [1.0588, -0.1765, -0.7059],
+  note: [0.9474, 0.6316, 0.1579],
+  callout: [1.125, -1.5, -0.9375],
+  textbox: [1.125, -1.5, -1.5],
+  rect: [1.125, -1.5, -1.5],
+  ellipse: [1, 0, 0],
+  line: [1.2857, -3.4286, -3.4286],
+  arrow: [1.2857, -3.4286, -3.4286],
+  ink: [1.2414, -1.9655, -3.8276],
+  eraser: [1.2414, -1.3448, -8.1724],
+  stamp: [1.0588, -0.7059, -1.2353],
+  image: [1.125, -1.5, -1.5],
+  signature: [1, 0, -1.5],
+  redact: [1, 0, -0.5],
+  whiteout: [1, 0, -0.5],
+  editText: [1.125, -1.5, -1.5],
+  measure: [1, 0, 5],
+  merge: [1, 0, 0],
+  split: [1, 0, 0],
+  rotate: [1.0289, -0.6064, -0.3666],
+  lock: [1.2, -2.4, -3],
+  settings: [0.8182, 2.1818, 2.1818],
+  moon: [1.0054, -0.1129, -0.0161],
+  sun: [0.8182, 2.1818, 2.1818],
+  x: [1.5, -6, -6],
+  plus: [1.2857, -3.4286, -3.4286],
+  check: [1.2857, -3.4286, -3.4286],
+  chevronUp: [1.5, -6, -6],
+  chevronDown: [1.5, -6, -6],
+  chevronRight: [1.5, -6, -6],
+  trash: [1.125, -1.5, -1.5],
+  copy: [1.125, -1.5, -1.5],
+  file: [0.9, 0.75, 1.2],
+  download: [1, 0, 0],
+  translate: [0.973, -0.8919, 0.5676],
+  wand: [1.2857, -3.4286, -3.4286],
+  table: [1, 0, 0],
+  crop: [0.9, 1.2, 1.2],
+  eye: [0.9, 1.2, 1.2],
+  layers: [0.9474, 0.6316, 0.1579],
+  clock: [1, 0, 0],
+  info: [1, 0, 0],
+  shield: [1, 0, 0],
+  upload: [1, 0, 0],
+  palette: [0.9859, 0.1683, 0.0397],
+  link: [0.9475, 0.6306, 0.6306],
+  attach: [1.0605, -1.7874, -0.2098],
+  form: [1.125, -1.5, -1.5],
+  checkbox: [1.125, -1.5, -1.5],
+  radio: [1, 0, 0],
+  dropdown: [1.125, -1.5, -1.5],
+  text: [1.125, -1.5, -1.5],
+  zoomIn: [1, 0, 0],
+  zoomOut: [1, 0, 0],
+  fit: [1.125, -1.5, -1.5],
+  present: [1, 0, 0],
+  grid: [1.125, -1.5, -1.5],
+  scissors: [0.8182, 2.1818, 2.1818],
+  key: [1.0588, 1.018, -1.2355],
+  sparkle: [1.5, -6, -1.5],
+  brain: [0.9068, 1.1188, 2.0256],
+  scan: [1.125, -1.5, -1.5],
+  font: [1.125, -1.5, -1.5],
+  resize: [1.125, -1.5, -1.5],
+  filter: [1, 0, 0],
+  polygon: [1.125, -1.5, -0.375],
+  polyline: [1.125, -1.5, 0.1875],
+  cloud: [0.9777, 0.2672, 0.4877],
+  areaHighlight: [1.125, -1.5, -1.5],
+  roundRect: [1.2857, -3.4286, -3.4286],
+  cursor: [1.3636, -3, -1.3636],
+  caret: [1.125, -1.5, -1.5],
+  duplicate: [1.125, -1.5, -1.5],
+  reverse: [1, 0, 0],
+  replace: [1.125, -1.5, -1.5],
+  compare: [1, 0, 0],
+  flatten: [1.125, -1.5, -1.5],
+  accessibility: [1, 0, 1],
+  reset: [1, 0, -0.0074],
+  readAloud: [1.0743, -1.2972, -0.8917],
+  hand: [0.9524, 0.9906, 1.0952],
+  html: [1.125, -1.5, -1.5],
+  markdown: [0.9474, 0.6316, 0.6316],
+  epub: [1.125, -1.5, -1.6759],
+  rtf: [1, 0, 0],
+  word: [1, 0, 0],
+  plaintext: [1.125, -1.5, -1.5],
+  compress: [1, 0, 0],
+  book: [1.0781, -0.9372, -1.1011],
+  unlock: [1.2006, -2.4076, -3.0127],
+  play: [1.3846, -6.3462, -4.6154],
+  pause: [1.2857, -3.4286, -3.4286],
+  stop: [2, -12, -12],
+  ruler: [1.0588, -0.7059, -0.7059],
+  marquee: [1, 0, 0],
+  star: [1.0588, -0.7059, 0.0353],
+  menu: [1.125, -1.5, -1.5],
+  pin: [1, 0, 0],
+};
+
 const cache = new Map();
 
 /* One stroke weight for the whole family. Sizing alone never changes it. */
@@ -143,7 +263,13 @@ export function svgIcon(name, size = 16) {
     console.warn(`[icons] svgIcon: unknown icon name "${name}" — falling back to "info". Add the glyph to the set in icons.js.`);
     d = P.info;
   }
-  const s = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${ICON_STROKE}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+  const [sc, tx, ty] = FIT[name] || FIT.info || [1, 0, 0];
+  // Stroke width is compensated for the optical scale so the rendered weight
+  // is identical across the family (1.75 units at 24 → 1.46px at 20px).
+  const inner = sc === 1 && tx === 0 && ty === 0
+    ? `<path d="${d}"/>`
+    : `<g transform="translate(${tx} ${ty}) scale(${sc})"><path d="${d}" stroke-width="${(ICON_STROKE / sc).toFixed(4)}"/></g>`;
+  const s = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${ICON_STROKE}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${inner}</svg>`;
   cache.set(key, s);
   return s;
 }

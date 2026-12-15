@@ -1374,6 +1374,28 @@ html[data-skin="contrast"] .th-preview { border-width: 2px; }
   min-width: max-content;
 }
 .ribbon .rbtn, .ribbon .qbtn, .ribbon .icon-btn { flex: 0 0 auto; }
+/* Icon-only applies to EVERY ribbon group, including the ones authored as
+   `style: 'large'` (Tools, Annotate, Inspect). Their label is hidden, so the
+   large button box must go with it: a 62×54 empty box made those tools sit
+   66px apart while the other groups sat 40px apart — visibly uneven gaps and
+   a stray oversized active ring. Every ribbon tool is now the same 36×32
+   control with the same 4px gap, whatever `ribbonLabels` says. */
+.ribbon .rbtn.large,
+body.density-compact .ribbon .rbtn.large {
+  width: var(--ctl-rbtn);
+  min-width: var(--ctl-rbtn);
+  max-width: var(--ctl-rbtn);
+  height: 32px;
+  display: grid;
+  place-items: center;
+  gap: 0;
+  padding: 0;
+  border-radius: var(--radius-sm);
+}
+.ribbon .rbtn.large.active,
+body.density-compact .ribbon .rbtn.large.active {
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
 /* The ribbon scrolls on the X axis; keep its scrollbar inside the band so it
    cannot sit on top of the ruler strip below at narrow widths. */
 .ribbon { overflow-x: auto; overflow-y: hidden; }

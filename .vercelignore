@@ -4,9 +4,16 @@
 node_modules
 web-dist
 dist-build
+dist-build2
+dist-build3
 dist-build37
 dist-build38
 dist-build39
+dist*/
+dist-evidence
+.worktrees
+pc-doctor-*
+anna-app
 pdf2word-max
 .smoke
 .fixtures
@@ -16,10 +23,16 @@ pdf2word-max
 .scratch
 .zwork
 .github
+.vercel
+.env*
 screenshots
 docs
 assets
 vendor/thumbnail
 vendor/tesseract
 INSTALL.md
+NOTICE.txt
+LICENSE
+README.md
+gap-analysis-*.md
 Start AiPDF Editor.bat

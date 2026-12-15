@@ -54,7 +54,7 @@ file is downloaded to your computer like any other download.
 # Option A — Install the ready-made installer (recommended)
 
 The author publishes a finished installer file named
-`AiPDF-Editor-<version>-setup.exe` (for example `AiPDF-Editor-2.26.0-setup.exe`).
+`AiPDF-Editor-<version>-setup.exe` (for example `AiPDF-Editor-2.31.3-setup.exe`).
 
 ### Step 1 — Open the Releases page
 
@@ -66,7 +66,7 @@ The author publishes a finished installer file named
 ### Step 2 — Download the installer
 
 1. Under the newest release, click the file ending in **`-setup.exe`**.
-   Example: `AiPDF-Editor-2.26.0-setup.exe`.
+   Example: `AiPDF-Editor-2.31.3-setup.exe`.
 2. Your browser downloads it (usually to your **Downloads** folder).
 
 ### Step 3 — Run the installer

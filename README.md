@@ -1,31 +1,42 @@
 ﻿# AiPDF Editor
 
-[![Use AiPDF Editor online in your browser — no install](https://img.shields.io/badge/Use_it_online-no_install_needed-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](https://aipdf-editor-swart.vercel.app)
+[![Use AiPDF Editor online — no install needed](https://img.shields.io/badge/Use_it_online-no_install_needed-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](https://aipdf-editor-swart.vercel.app)
+[![Version](https://img.shields.io/badge/version-2.31.3-3358d4?style=flat-square)](https://github.com/manjayofficial01-ui/AiPDF/releases/tag/v2.31.3)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-16a34a?style=flat-square)](LICENSE)
+[![Author / VibeCoder](https://img.shields.io/badge/author%20%2F%20vibecoder-Manjay%20Dongol-0f172a?style=flat-square)](https://github.com/manjayofficial01-ui)
+[![Country: Nepal](https://img.shields.io/badge/country-Nepal%20%F0%9F%87%B3%F0%9F%87%B5-dc143c?style=flat-square)](#author-website--licence)
 
 **🌐 The whole editor also runs in your browser, free: [aipdf-editor-swart.vercel.app](https://aipdf-editor-swart.vercel.app)** — open it, drag in a PDF, edit, save back to your computer. Nothing is uploaded, nothing is installed. Works on Windows, macOS, Linux and ChromeOS. ([What's different on the web](#aipdf-editor-web))
+
+**Author / VibeCoder:** [Manjay Dongol](https://github.com/manjayofficial01-ui) &nbsp;·&nbsp; **Country:** <img src="https://flagcdn.com/w40/np.png" width="22" height="26" alt="Flag of Nepal"> 🇳🇵 Nepal &nbsp;·&nbsp; **Source:** [github.com/manjayofficial01-ui/AiPDF](https://github.com/manjayofficial01-ui/AiPDF) &nbsp;·&nbsp; **Licence:** [MIT License](LICENSE)
 
 A modern, Electron‑based PDF **viewer and editor** for Windows — one fast,
 local‑first desktop app that studies the category leaders (Adobe Acrobat,
 Foxit, PDFelement, Nitro PDF, and PDF‑XChange) and integrates the capabilities
-that matter most.
+that matter most. The current release is **v2.31.3**.
 
 Everything the job needs is built in: commenting and markup, Acrobat‑style
 direct text editing (with table‑aware, cell‑scoped edits), object editing,
 page organization, form filling, AES‑256 encryption, **verified redaction**,
 **offline OCR** for scanned documents, read‑aloud narration, document
-forensics and a PDF/UA + WCAG accessibility checker. An optional **AI layer** —
-bring your own key (OpenAI, Google Gemini, OpenRouter, Groq, Ollama, LM
-Studio…) — adds summarize / translate / proofread, AI contract review, AI
-smart redaction and **verified AI editing**, where the model proposes a typed
-plan and nothing changes until you approve it.
+forensics and a PDF/UA + WCAG accessibility checker. The **Documents** tab
+carries 20+ batch tools plus a **Batch Workbench** and an unattended
+**Hot Folder**; **Convert** turns PDFs into Word (AI), HTML, RTF, EPUB,
+Markdown, plain text and images. An optional **AI layer** — bring your own key
+(OpenAI, Google Gemini, OpenRouter, Groq, Ollama, LM Studio…) — adds
+summarize / translate / proofread, **AI Skills** (a reusable prompt library),
+AI contract review, AI smart redaction, **Auto Bookmarks** written into the
+saved PDF, and **verified AI editing**, where the model proposes a typed plan
+and nothing changes until you approve it.
 
 > Local‑first: your files never leave your machine. The AI assistant is
 > **bring‑your‑own‑key** — point it at any OpenAI‑compatible endpoint
 > (OpenAI, OpenRouter, Groq, Ollama, LM Studio…) and your documents are sent
 > only to the endpoint you choose.
 
-![AiPDF Editor — main window (light theme, v2.26.0)](screenshots/aipdf-editor.png)
-![AiPDF Editor — main window (dark theme, v2.26.0)](screenshots/aipdf-editor-dark.png)
+![AiPDF Editor — main window (light theme, v2.31.3)](screenshots/aipdf-editor.png)
+![AiPDF Editor — main window (dark theme, v2.31.3)](screenshots/aipdf-editor-dark.png)
+![AiPDF Editor — Documents ribbon tab with the batch tool catalogue (light theme, v2.31.3)](screenshots/aipdf-editor-documents.png)
 
 > **🚀 Not a programmer? No problem.**
 > See the [**step-by-step installation guide**](INSTALL.md) — every click and
@@ -47,11 +58,20 @@ The renderer was already a browser application (ES modules served over local
 HTTP by the desktop shell), so the online edition is the **same codebase and
 the same interface** — not a rewrite:
 
+![AiPDF Editor — browser edition at aipdf-editor-swart.vercel.app (v2.31.3-web, light theme)](screenshots/aipdf-editor-web.png)
+
 | Piece | File | Role |
 | --- | --- | --- |
 | Browser bridge | `src/renderer/js/web-shim.js` | Installs a browser `window.api` when the Electron preload has not already provided one. File open/save via the **File System Access API** (download fallback), settings in `localStorage`, uploaded fonts in **IndexedDB**, AI/TTS calls from the browser. Under Electron it exits at once, so one `index.html` serves both editions. |
 | Same-origin relay | `api/proxy.js` + `api/relay-token.js` | A Vercel fallback used only when a provider does not send CORS headers. It requires a short-lived signed token, forwards only to allowlisted AI/TTS hosts, accepts GET/POST only, and caps responses at 32 MB. |
 | Build | `scripts/build-web.mjs` | Assembles `web-dist/`: the renderer plus the vendored pdf.js / pdf-lib / Tesseract libraries at the same `/v/…` routes the desktop server uses. |
+
+The deployed build is cut from the same source tree as the desktop release
+(`2.31.3`): the in-app version label reads `2.31.3-web`, and the browser
+edition carries the same ribbon, themes, AI Skills, Hot Folder, Auto Bookmarks
+and native editing tools. Because a web page has no native menu bar, the web
+title bar adds a **full-screen** button next to the theme and preferences
+icons.
 
 The web relay is not an open proxy. It forwards only to built-in AI/TTS provider hosts, requires a short-lived host-bound HMAC token from `/api/relay-token`, and applies basic per-instance rate limits. Configure `AIPDF_RELAY_SECRET` with at least 16 random characters; set `AIPDF_RELAY_EXTRA_HOSTS` to a comma-separated allowlist only when a custom provider must use the relay. Custom providers otherwise need direct CORS support or the desktop edition.
 
@@ -82,14 +102,16 @@ vercel deploy --prod     # deploy (project config is in vercel.json)
 
 ---
 
-## Publisher, website & licence
+## Author, website & licence
 
 | | |
 | --- | --- |
-| **Author** | Manjay Dongol |
+| **Author / VibeCoder** | Manjay Dongol |
+| **Country** | <img src="https://flagcdn.com/w40/np.png" width="22" height="26" alt="Flag of Nepal"> 🇳🇵 Nepal |
 | **Publisher** | Manjay Dongol |
-| **Website / source** | <https://github.com/manjayofficial01-ui/AiPDF> |
-| **Licence** | MIT — see [LICENSE](LICENSE) (also `resources/LICENSE.txt` in the installed app) |
+| **GitHub / source** | <https://github.com/manjayofficial01-ui/AiPDF> |
+| **Web app** | <https://aipdf-editor-swart.vercel.app> |
+| **Licence** | **MIT License** — see [LICENSE](LICENSE) (also `resources/LICENSE.txt` in the installed app) |
 | **Copyright** | Copyright (c) 2026 Manjay Dongol |
 
 These details are written into the Windows executable's version resource
@@ -106,47 +128,80 @@ Mapped from the capabilities that define the category leaders:
 
 | Capability | What AiPDF does | Inspired by |
 | --- | --- | --- |
-| **View** | Fast pdf.js rendering, lazy page loading, text‑layer selection, thumbnails, bookmarks/outline, continuous & single‑page layouts, fit‑width/fit‑page, zoom, dark mode, **measurement rulers with draggable guides** — pull a guide straight out of a ruler (Photoshop‑style), it snaps to page edges/centre/other guides, moves by dragging and deletes by dragging back onto the ruler or double‑clicking (View ▸ Clear Guides). **Full layer panel**: add a layer, show or hide any layer, rename it, delete it, and pick the **active layer** — new annotations, text boxes and Direct Editor text are placed on it, and the properties panel can move a selection to another layer. Every layer is written into the saved file as a real optional‑content group (OCG), so Acrobat and every other reader sees the same layers, names and visibility. | All leaders |
-| **Shell integration** | **Real first‑page thumbnails in Explorer and on the desktop**: every `.pdf` shows page 1 of the actual document with the small AiPDF badge on a white plate at the bottom‑right — Acrobat‑style — instead of the static app icon. A tiny per‑user COM shell extension (`vendor/thumbnail/AiPdfThumbnailProvider.dll`) drives the app's own headless pdf.js renderer with a 15 s watchdog, so a broken PDF can never hang Explorer; the badge appears from medium icon sizes up, tiny icons stay clean page renders. Works regardless of which app owns the “Open with” default, registers without elevation, and uninstalls cleanly (see [Shell thumbnail provider](docs/SHELL-THUMBNAIL-PROVIDER.md)). | Acrobat / Foxit |
-| **Comment** | Highlight, underline, strike‑through, squiggly, sticky notes, shapes (rect/ellipse/line/arrow), free‑ink, text boxes & callouts, stamps, signatures, images, measurement. **Real PDF annotations** are written with appearance streams so they render in any reader. | Acrobat / Foxit |
-| **Edit** | **Direct Editor** — Acrobat‑style in‑place text editing with a full Format panel (font, size, colour, bold/italic/underline, align incl. justify, line & character spacing, horizontal scaling). The font dropdown lists the **fonts installed on your machine** (grouped under *Local fonts*) alongside the standard families — picking one registers it so it embeds on save. **Tables are recognised** (ruled *and* borderless) so an edit inside a table is scoped to its **cell**, not the whole row — and the same cell scoping now works on **recognised scans**: OCR lines are cut at table-rule glyphs ("|" read by Tesseract) and word gutters, the grid is rebuilt from the recurring boundaries (header bands that sit at wrapped-line pitch are absorbed), and each cell becomes an independent block. With an AI key, recognition goes further: the vision model returns the table as **explicit per-cell entries** (the structure-aware idea from a proven PDF→Word flow), so cells arrive pre-separated. The Direct Editor panel also offers **Select area**: drag a rectangle on the page and only the text inside it becomes editable — on scans, recognition runs for that region first. When the text is detected the editor **asks for the text first**, prefilled, before anything is replaced. On save the original run is **removed from the file** and the replacement is written as ordinary page text (see [Object-owned editing](#object-owned-editing--remove-dont-cover)); the block can be **dragged anywhere** on the page, merged into a paragraph, or threaded across frames and pages. **Edit Object** - pick an object already drawn on the page and move, resize, rotate, flip, fade, crop, replace or delete it. Objects are read from the file rather than guessed from pixels, so a page that looks flat still yields its separate objects - including a logo drawn inside a Form XObject, which is copied before it is edited so a form shared with other pages is left alone. A click picks the object painted on top; Alt+click steps down to the one underneath. A drag that encloses an object selects it whole, while a drag **inside** an image is **Area Direct Edit**: only the picture in the box is selected and white margins are trimmed off. *New layer* lifts that selection into its own real PDF layer with the white background removed, leaving a white fill in its place; *Keep area* crops the placement instead. A box over blank paper selects nothing. Plus redaction, headers/footers, watermarks, Bates numbering, page background. | Acrobat Pro / Nitro |
-| **Organize** | Insert/delete/rotate/extract/reorder pages, merge documents, split, insert blank pages or pages from another PDF. | PDFelement / Nitro |
-| **Forms** | Read & fill existing AcroForm fields, create new text/checkbox/radio/dropdown/signature fields, export values to JSON/CSV. | Acrobat / PDF‑XChange |
+| **View** | Fast pdf.js rendering, lazy page loading, text‑layer selection, thumbnails, bookmarks/outline, continuous, single‑page, facing and cover layouts, fit‑width/fit‑page, zoom, dark mode, **measurement rulers with draggable guides** — pull a guide straight out of a ruler (Photoshop‑style), it snaps to page edges/centre/other guides, moves by dragging and deletes by dragging back onto the ruler or double‑clicking (View ▸ Clear Guides). **Full layer panel**: add a layer, show or hide any layer, rename it, delete it, and pick the **active layer** — new annotations, text boxes, Direct Editor text and pasted native images are placed on it, and the properties panel can move a selection to another layer. Every layer is written into the saved file as a real optional‑content group (OCG), so Acrobat and every other reader sees the same layers, names and visibility. | All leaders |
+| **Shell integration** | **Real first‑page thumbnails in Explorer and on the desktop**: every `.pdf` shows page 1 of the actual document with the small AiPDF badge on a white plate at the bottom‑right — Acrobat‑style — instead of the static app icon. A tiny per‑user COM shell extension (`vendor/thumbnail/AiPdfThumbnailProvider.dll`) drives the app's own headless pdf.js renderer with a 15 s watchdog, so a broken PDF can never hang Explorer; the badge appears from medium icon sizes up, tiny icons stay clean page renders. Works regardless of which app owns the “Open with” default, registers without elevation, and uninstalls cleanly (see [Shell thumbnail provider](docs/SHELL-THUMBNAIL-PROVIDER.md)). Inside the app, the **Start page** and the empty‑workspace **Recent documents** list also show real first‑page previews rendered by `thumbnails.js` and cached locally by path/size/mtime — this works in the web edition too. | Acrobat / Foxit |
+| **Comment** | Highlight, underline, strike‑through, squiggly, sticky notes, shapes (rect/round‑rect/ellipse/line/arrow/polygon/polyline/cloud), free‑ink, brush, highlighter, area highlight, text boxes & callouts, stamps, signatures, images, measurement, format painter and eyedropper. **Real PDF annotations** are written with appearance streams so they render in any reader. | Acrobat / Foxit |
+| **Edit** | **Direct Editor** — Acrobat‑style in‑place text editing with a full Format panel (font, size, colour, bold/italic/underline, align incl. justify, line & character spacing, horizontal scaling). The font dropdown lists the **fonts installed on your machine** (grouped under *Local fonts*) alongside the standard families — picking one registers it so it embeds on save. **Tables are recognised** (ruled *and* borderless) so an edit inside a table is scoped to its **cell**, not the whole row — and the same cell scoping now works on **recognised scans**: OCR lines are cut at table‑rule glyphs ("|" read by Tesseract) and word gutters, the grid is rebuilt from the recurring boundaries (header bands that sit at wrapped‑line pitch are absorbed), and each cell becomes an independent block. With an AI key, recognition goes further: the vision model returns the table as **explicit per‑cell entries** (the structure‑aware idea from a proven PDF→Word flow), so cells arrive pre‑separated. The Direct Editor panel also offers **Select area**: drag a rectangle on the page and only the text inside it becomes editable — on scans, recognition runs for that region first. When the text is detected the editor **asks for the text first**, prefilled, before anything is replaced. On save the original run is **removed from the file** and the replacement is written as ordinary page text (see [Object-owned editing](#object-owned-editing--remove-dont-cover)); the block can be **dragged anywhere** on the page, merged into a paragraph, or threaded across frames and pages. **Edit Object** - pick an object already drawn on the page and move, resize, rotate, flip, fade, crop, replace or delete it. Objects are read from the file rather than guessed from pixels, so a page that looks flat still yields its separate objects - including a logo drawn inside a Form XObject, which is copied before it is edited so a form shared with other pages is left alone. A click picks the object painted on top; Alt+click steps down to the one underneath. A drag that encloses an object selects it whole, while a drag **inside** an image is **Area Direct Edit**: only the picture in the box is selected and white margins are trimmed off. *New layer* lifts that selection into its own real PDF layer with the white background removed, leaving a white fill in its place; *Keep area* crops the placement instead. A box over blank paper selects nothing. A plain click on a scan flood‑fills the ink under the press for an ink‑tight area selection; lifted layers stay editable and carry their white backing with them; and **copy / cut / paste keeps images native** — the original XObject is reused on the active layer, never rasterised or flattened, and the Select tool can drag the pasted placement. Plus redaction, headers/footers, watermarks, Bates numbering, page background. | Acrobat Pro / Nitro |
+| **Organize** | Insert/delete/rotate/extract/reorder/duplicate/replace/reverse/crop pages, merge documents, split (incl. by bookmarks or blank pages), insert blank pages or pages from another PDF, and **Auto Bookmarks from headings**. | PDFelement / Nitro |
+| **Forms** | Read & fill existing AcroForm fields, create new text/checkbox/radio/dropdown/signature fields, export values to JSON/CSV, import data, reset. | Acrobat / PDF‑XChange |
 | **Protect** | **AES‑256 encryption** (user/owner passwords), granular permissions (print/copy/modify/annotate/fill), manual redaction marks + apply/sanitize, and remove security. **Redaction is verified, not assumed**: the text under every mark is captured before anything changes, the bytes a save is about to write are reopened with pdf.js, and each marked string is searched for. A black box over live text fails that check and says so — with one click to convert those pages to images and re‑check. Applying redactions also stops writing the finding's description into the file's annotation comments, which used to leak the category (and the AI's reason) into a "sanitized" document. | Acrobat / Nitro |
-| **Save reliability** | A save never truncates your file and then fills it. The bytes land in a sibling temp file, are flushed to the device, and only then swap in with an atomic rename, so an interrupted save leaves the **previous document whole** instead of a short, unreadable file. The revision before this one is kept as `<name>.pdf.bak` (one copy, replaced each save; a setting if you do not want it) and **File ▸ Restore Previous Version…** swaps back — the swap is two‑phase, so restoring is itself undoable. A file that carries an **applied digital signature** is announced in the status bar and the save asks before rebuilding the bytes the signature covers, because a broken signature still renders: nothing looks wrong, every validator disagrees. |
+| **Save reliability** | A save never truncates your file and then fills it. The bytes land in a sibling temp file, are flushed to the device, and only then swap in with an atomic rename, so an interrupted save leaves the **previous document whole** instead of a short, unreadable file. The revision before this one is kept as `<name>.pdf.bak` (one copy, replaced each save; a setting if you do not want it) and **File ▸ Restore Previous Version…** swaps back — the swap is two‑phase, so restoring is itself undoable. A file that carries an **applied digital signature** is announced in the status bar and the save asks before rebuilding the bytes the signature covers, because a broken signature still renders: nothing looks wrong, every validator disagrees. | — |
 | **Trust Preview** | Before changed bytes are written, AiPDF renders the original and candidate PDFs, compares text and pixels, highlights changed regions, and checks them against expected edit areas. Unexplained visual changes block the save unless the user explicitly overrides the warning. | Acrobat / Word |
 | **AI assistant** | Summarize, translate, proofread, rewrite selections, ask questions about the open document (or *all* open documents at once). Responses include navigable **`[p.N]` citations** that jump to and flash the referenced passage, plus **suggested follow‑up questions** under every answer. Two trust rules: document text is fenced as `<document untrusted="true">` (a sentence inside your PDF that says "ignore your instructions" is data the model is told to report, not obey, and the fence tags are stripped from the payload so it cannot be escaped), and the **first upload of a session asks permission** — what is leaving, how much of it, and to which host. Settings ▸ *Files & trust* turns that into always‑ask, always‑allow, or never. | Acrobat AI Assistant |
 | **Verified AI editing** | The agent stops proposing and waits. Read‑only inspection → a typed edit plan → every operation resolved against the real document → **a preview card with the before/after text** → you approve → the deterministic writers apply it → the candidate file is rebuilt, reopened and searched to confirm each change. See [Verified AI editing](#verified-ai-editing--the-plan-comes-first). | blueprint‑grade, none shipped |
+| **AI Skills (v2.30)** | A local, named prompt library: four built‑ins (Executive brief, Key clauses, Stakeholder questions, What changed on this page) plus your own skills with a name, one‑line hint, scope (current page / whole document / all open documents / selection) and a prompt with `{{title}}`, `{{page}}`, `{{pages}}`, `{{selection}}`, `{{author}}`, `{{date}}` placeholders. Stored in local settings, one click from the AI dock chip, AI menu and command palette, and routed through the normal consent + citation pipeline. See [AI Skills](#ai-skills--reusable-prompt-library). | Foxit Skills |
+| **Auto Bookmarks (v2.30)** | Offline heading detection turns the document's own typography into a real PDF outline: lines merged by baseline, headings ranked by distinct font size (up to three levels), footers/numeric lines rejected, and genuine `/Outlines` destinations written into the saved file so they survive Save and appear in every reader. See [Auto Bookmarks](#auto-bookmarks--a-real-outline-written-into-the-file). | Foxit AI Bookmark |
+| **Hot Folder (v2.30)** | Watch user‑chosen folders and process every new PDF unattended with a saved Batch Workbench recipe — pause/resume/remove, recent‑activity history, non‑overwriting `-processed` output names, output‑loop guard, grant‑checked directories, entirely local. See [Hot Folder](#hot-folder--unattended-batch-automation). | ABBYY Hot Folder / PDF‑XChange |
+| **PDF → Word (AI) & Convert** | **Convert ▸ Word (AI)…** reads each page with the configured vision model (native single‑page PDF for Gemini, 200/240‑DPI raster otherwise), gets semantic HTML per page (headings, lists, tables, `colspan` preserved) and packs a genuine OOXML `.docx` with the in‑house ZIP writer — Standard and OCR modes, page‑range picker, live progress. Also **HTML, RTF, EPUB, Markdown, plain text, PNG/JPEG images** exports and **Images → PDF**. See [PDF → Word (AI) and other conversions](#pdf--word-ai-and-other-conversions). | Acrobat Export PDF |
 | **AI Smart Redact** | One‑click scan of the current page or the whole document for sensitive data — emails, phones, SSNs/national IDs, credit cards (Luhn‑validated), IBANs, IPs, dates of birth, labelled ID numbers, street addresses and person names. A review checklist (all/none, per‑item) creates redaction marks over every located hit; "Mark + Apply & Sanitize" finishes the job in one step. Runs offline with pattern matching alone; with an AI key it also catches names, addresses and contextual data. | Foxit Smart Redact / Redactable |
 | **AI Contract Review** | Detects whether a document is an agreement, then reports parties, key terms (term, payment, renewal, termination, liability, governing law…), **risk flags** by severity (auto‑renewal, uncapped liability, unilateral clauses…), and "before you sign" action items — every finding cited with a clickable page jump. | Acrobat AI Contract Intelligence |
 | **AI Document Outline** | Builds a hierarchical outline of the document with page references; every entry jumps to its page. | UPDF mind map |
 | **Read aloud (TTS)** | Speaks your document from a floating player — **play/pause, stop, 0.5–2× speed and a live page indicator**. The local system voice works offline with no key; bring your own key for **ElevenLabs, Fish Audio, Mistral (Voxtral) or Google Gemini TTS** (or any OpenAI‑compatible `/audio/speech` endpoint). Selecting a provider auto‑fills its official base URL, **voices are fetched live with your key** ("Fetch voices"), and **Test voice** speaks a sample before you commit. Pages are split at sentence boundaries and read on with optional auto‑advance. | Acrobat Read Aloud / cloud TTS |
-| **Assurance & trust (v2.25)** | Offline **document forensics** (embedded JavaScript, incremental-update history that can survive a redaction, print‑vs‑screen mismatches), a **PDF/UA + WCAG accessibility checker**, a **Trust Center** with a local egress ledger, and a **Version Timeline** (IndexedDB checkpoints with restore/export). Rebuild/sanitize repairs only change the open document's bytes — nothing reaches disk until you Save. | Foxit Action Inspector / Adobe Auto‑Tag |
-| **Appearance (v2.26)** | Nine colour palettes (Slate Indigo, Ocean Teal, Forest Emerald, Amber Ember, Rose Quartz, Violet Ink, Graphite, Aurora, High Contrast), each with light/dark variants. The gallery previews real painted colours, the status‑bar chip names the active palette, and `View ▸ Colour Theme` mirrors the choice in the native menu. The menu strip and the tool ribbon carry slightly different tints derived from the active palette, so the two stacked rows read as separate layers instead of one flat sheet. Focus mode and high contrast are persistent. | — |
-| **Full native Tools menu (v2.26)** | A top‑level `&Tools` menu exposes the complete 36‑tool catalogue, grouped Select / Text / Draw / Edit. Every ribbon tool has a native menu item and a dispatch case; `test:appearance` fails if either is missing. | — |
+| **Assurance & trust (v2.25+)** | Offline **document forensics** (embedded JavaScript, incremental‑update history that can survive a redaction, print‑vs‑screen mismatches), a **PDF/UA + WCAG accessibility checker**, a **Trust Center** with a local egress ledger, and a **Version Timeline** (IndexedDB checkpoints with restore/export). Rebuild/sanitize repairs only change the open document's bytes — nothing reaches disk until you Save. | Foxit Action Inspector / Adobe Auto‑Tag |
+| **Appearance (v2.31)** | Nine colour palettes (Slate Indigo, Ocean Teal, Forest Emerald, Amber Ember, Rose Quartz, Violet Ink, Graphite, Aurora, High Contrast), each with light/dark variants. The gallery previews real painted colours, the status‑bar chip names the active palette, and `View ▸ Colour Theme` mirrors the choice in the native menu. **One token source:** `app.css` keeps the type/weight/leading/space/radius/control scales, `premium.css` owns every colour, elevation, focus and overlay token for light, dark, the nine skins and High Contrast — with zero raw colour declarations in component CSS. Every ribbon tool is **icon‑only** (36×32 box, hover/focus tooltip, one 18×18 optical keyline and one 1.75 stroke weight across 111 icons), the ribbon scrolls horizontally instead of squashing groups at narrow widths, and app surfaces use sentence case and UK spelling. Focus mode and high contrast are persistent. | — |
+| **Full native Tools menu (v2.26+)** | A top‑level `&Tools` menu exposes the complete 36‑tool catalogue, grouped Select & navigate / Text & markup / Draw & shapes / Edit & measure. Every ribbon tool has a native menu item and a dispatch case; `test:appearance` fails if either is missing. | — |
 
 ---
 
-## What v2.26 closes
+## Release highlights — v2.27 → v2.31.3
 
-The v2.25/v2.26 work was verified against a fresh installer rather than just the
-source tree:
+The current release is **v2.31.3**. Everything below was verified against the
+source tree and a fresh installer rather than assumed:
 
-- **Automate pipeline is complete.** All eight steps now execute. Page numbers
-  (one stamp per page, with a chosen format), a text watermark, flatten,
-  compress, grayscale, blank‑page removal and sanitize are committed in a single
-  `buildPdf()` pass; **Split by size** then exports the rebuilt bytes as parts.
-  Steps with parameters expose their options right next to the checkbox —
-  previously `pageNumbers`, `watermark` and `splitSize` were recorded as
-  "queued" and silently did nothing.
-- **Every CDP suite now runs in its own `os.tmpdir()` profile.** The shared
-  profile could leave the renderer stuck mid‑boot; that single cause produced
-  the whole "legacy red" list (`system-font-test`, `text-tool-test`,
-  `table-cell-test` when chained). Both are green again.
-- **Packaging gates actually verify the packaged build.** `test:icon` now picks
-  the newest `dist-buildN` instead of skipping the packed checks because a
-  directory named `dist-build` never exists; `test:asar` compares all 2,519
-  archive entries byte‑for‑byte with their source.
+- **v2.31.3 — native image clipboard.** Copy, cut and paste an image selected
+  with **Edit object** and it stays a native PDF image object: the original
+  image XObject reference is reused (never rasterised, never flattened), a
+  fresh `Do` is added on the active layer as `/OC /AiPasteMC… BDC…EMC`, and the
+  Select tool can drag the pasted placement like any other object. Gate:
+  `test:imageclip`.
+- **v2.31.2 — smarter object editing.** A plain click on a full‑page image or
+  scan flood‑fills the connected non‑white ink around the press to select an
+  ink‑tight area for Area Direct Edit (paper click clears, ≥98% coverage
+  selects the whole object, Alt+click cycles objects). Lifted `AiAreaN` layers
+  carry their white backing via `/AiAreaCoverN` so it moves and deletes with
+  the layer, and a big selected image no longer swallows presses on a smaller
+  object underneath. Gate: `test:layerreselect`, `test:flatobject`.
+- **v2.31.1 — one optical icon size.** Every one of the 111 SVG icons is
+  fitted to the same 18×18 keyline box with a single 1.75 stroke weight, and
+  every ribbon tool is a 36×32 icon‑only box with a 4 px gap — a stale
+  `ribbonLabels=auto` setting can no longer turn a group into 62×54 tiles.
+  Gate: `test:toolbar`, `test:appearance`.
+- **v2.31.0 — one token source.** `app.css` keeps scales only and
+  `premium.css` owns every colour, elevation, focus and overlay token for
+  light, dark, the nine skins and High Contrast; the legacy theme files are
+  gone, raw colour declarations are zero, and the audit fixes (sentence case,
+  UK spelling, SVG sun/moon, no glyph prefixes) shipped with new
+  `test:appearance` guards.
+- **v2.30.0 — competitive‑gap upgrade.** **AI Skills**, **Auto Bookmarks** and
+  **Hot Folder** (see [AI Skills](#ai-skills--reusable-prompt-library),
+  [Auto Bookmarks](#auto-bookmarks--a-real-outline-written-into-the-file) and
+  [Hot Folder](#hot-folder--unattended-batch-automation)) plus the icon‑only
+  ribbon, hover/focus tooltips and the resize fix that made the ribbon scroll
+  instead of squashing groups. Gates: `test:cap-core`, `test:capabilities`,
+  `test:toolbar`.
+- **v2.27–v2.29 — Anna App edition and release safeguards.** A separate Anna
+  host adapter (gated by `window.AIPDF_ANNA`) lets the same editor run inside
+  the Anna App runtime with a hosted model; the desktop app's AI provider setup
+  is unchanged. Save truth was tightened: an edit that falls back to a cover
+  wash now writes its replacement, a second save no longer re‑applies
+  rotation/crops/stamps, and `auditBeforeWrite()` blocks a save when the build
+  emitted a cover‑fallback, overset or empty write instead of reporting
+  "Saved". Gates: `test:save-truth`, `test:trust-preview`, `test:anna-e2e`.
+
+From the **v2.26** cycle: the Automate pipeline's eight steps all execute in a
+single `buildPdf()` pass, every CDP suite runs in its own `os.tmpdir()`
+profile, and `test:icon` / `test:asar` verify the packaged build itself (the
+newest `dist-buildN`, every archive entry byte‑for‑byte against source).
 
 ---
 
@@ -155,17 +210,26 @@ source tree:
 ```
 AiPDF Editor/
 ├── src/main/            Electron main process
-│   ├── main.js         window, native menu, IPC handlers, headless test modes
-│   ├── server.js       localhost static server (serves the renderer + pdf.js/pdf-lib assets over HTTP)
-│   ├── preload.js      contextBridge → window.api
-│   └── menu.js         native application menu
-├── src/renderer/       Browser UI (native ES modules, no bundler)
+│   ├── main.js          window, native menu, IPC handlers, headless test modes
+│   ├── menu.js          native application menu (File · Edit · View · … · Help)
+│   ├── server.js        localhost static server (renderer + pdf.js/pdf-lib assets over HTTP)
+│   ├── preload.js       contextBridge → window.api
+│   ├── safewrite.js     atomic temp-file save + .bak previous version
+│   ├── secure-settings.js  OS-encrypted AI/TTS credentials (safeStorage)
+│   ├── fontindex.js     installed system-font index
+│   └── thumbnail-worker.cjs  headless page-1 renderer for shell thumbnails
+├── src/renderer/        Browser UI (native ES modules, no bundler)
 │   ├── index.html
-│   ├── css/app.css
-│   └── js/             viewer, annots, pdfwrite, tools, textedit, stamps,
-│                       sidebar, search, pages, forms, ai, store, app,
-│                       stirling (Stirling-PDF pack: compress/flatten/…), …
-└── scripts/            vendor check, fixtures, smoke + headless tests
+│   ├── css/app.css      design scales only — type, weight, leading, space, radius, controls
+│   ├── css/premium.css  every colour/elevation/focus/overlay token + components (loaded last)
+│   └── js/              app, viewer, tools, annots, pdfwrite, textedit/story/textblocks,
+│                        image-edit/image-pdf, pages, forms, ai/agent/editplan/contract,
+│                        skills, bookmarks, hotfolder, batch-core/batch, pdf2word, ocr,
+│                        tts, forensics, assurance, timeline, premium, icons, web-shim, …
+├── api/                 Vercel same-origin relay (proxy + signed relay token policy)
+├── scripts/             vendor check, fixtures, screenshots + headless tests
+├── vendor/              Tesseract language data + shell thumbnail provider
+└── screenshots/         README screenshots (regenerate with scripts/readme-shot.mjs)
 ```
 
 **Why a local HTTP server?** The renderer is served over `http://127.0.0.1`
@@ -176,36 +240,38 @@ surprises and no bundler step required.
 **PDF engine**
 - Rendering, text, outline, and annotation *reading*: **pdf.js** (`pdfjs-dist`).
 - Annotation/appearance writing, text edits, encryption, page operations,
-  forms: **`@cantoo/pdf-lib`** (a maintained fork of pdf-lib that adds
+  forms, outlines: **`@cantoo/pdf-lib`** (a maintained fork of pdf-lib that adds
   AES‑256/RC4 encryption, which stock pdf-lib lacks).
+- The OOXML `.docx` writer for PDF → Word and the EPUB container use the
+  in‑house store‑only ZIP writer (`zip.js`); no extra dependency.
 
 The unified annotation model is stored in **PDF‑space coordinates**; an SVG
 overlay is rendered on screen with affine transforms and converted back to PDF
 space when the document is saved, so what you see is exactly what gets written.
 
 **Security model**
-- The renderer is sandboxed (Electron default), context-isolated, and the only
+- The renderer is sandboxed (Electron default), context‑isolated, and the only
   bridge to Node is `preload.js` → `window.api`.
 - The window can never navigate away from the app's own origin
   (`will-navigate` guard), so the bridge cannot be carried to another page;
   external links open in the OS browser only.
 - File access is **grant‑based**: `fs:read`/`fs:write` only accept paths that
   came from a user gesture the main process saw — an open/save dialog, the
-  command line or "open with", a recent-list entry, a drag & drop, or the
-  app's own font/userData directories. A compromised renderer cannot silently
-  read or write arbitrary locations. (Headless test/debug sessions
-  `--remote-debugging-port`, `--*-test` bypass this: CDP already owns the
-  renderer there.)
-- The strict CSP allows only same-origin scripts (no inline script, no other
+  command line or "open with", a recent‑list entry, a drag & drop, a Hot
+  Folder chosen through the folder picker, or the app's own font/userData
+  directories. A compromised renderer cannot silently read or write arbitrary
+  locations. (Headless test/debug sessions `--remote-debugging-port`,
+  `--*-test` bypass this: CDP already owns the renderer there.)
+- The strict CSP allows only same‑origin scripts (no inline script, no other
   localhost ports); WASM compilation is allowed for pdf.js/Tesseract.
-- The AI / Read-Aloud proxy only fetches http(s) endpoints the user
+- The AI / Read‑Aloud proxy only fetches http(s) endpoints the user
   configured, and reads every response through a size cap (5–32 MB) so a
   hostile endpoint cannot exhaust memory.
 - Desktop AI keys, AI custom-header values, and TTS provider keys are sealed
-  with Electron `safeStorage` (OS-backed encryption) before writing settings.
+  with Electron `safeStorage` (OS‑backed encryption) before writing settings.
   Legacy plaintext credentials migrate on first load. If OS encryption is
   unavailable or fails, secrets are omitted rather than written in plaintext.
-  Web credentials are memory-only and are never written to localStorage.
+  Web credentials are memory‑only and are never written to localStorage.
 
 ---
 
@@ -337,6 +403,43 @@ selection, never on the previous one. While a Direct Editor session is open its
 **Format** panel takes the panel over, so the controls act on the text you are
 editing.
 
+### Edit object — native images, area edits and the image clipboard
+
+The **Edit object** tool (ribbon: **Edit ▸ Objects**, Tools menu, `tool:editImage`)
+picks what is actually drawn on the page — objects are read from the file's
+content stream and resources, not guessed from pixels — and lets you move,
+resize, rotate, flip, fade, crop, replace or delete them.
+
+- **A click picks the top‑most object** under the pointer; **Alt+click** cycles
+  through stacked objects, and a marquee that encloses an object selects it
+  whole.
+- **Drag inside an image = Area Direct Edit.** Only the picture in the box is
+  selected and white margins are trimmed. *New layer* lifts the selection into
+  its own real PDF layer (an OCG) with the white background removed; the white
+  backing is tagged `/AiAreaCoverN BMC…EMC` in the page stream so it moves and
+  deletes with the layer — no white holes left behind. *Keep area* crops the
+  placement instead.
+- **Click‑to‑detect on scans.** A plain click on a full‑page image flood‑fills
+  the connected non‑white ink around the press (2.5 px/pt, 4M‑pixel cap) and
+  selects that ink‑tight region for Area Direct Edit; clicking paper clears,
+  ≥98% coverage selects the whole object, and Alt+click still reaches the
+  page image.
+- **Lifted layers stay editable.** A selected large image's box hit‑tests the
+  objects under the pointer first, so pressing a smaller lifted layer switches
+  to it instead of swallowing the drag.
+- **Native copy / cut / paste.** Copied images stay native: paste reuses the
+  original image XObject reference in the page's `/XObject` resources, adds a
+  fresh `Do` wrapped in `/OC /AiPasteMC… BDC…EMC` for the active layer, and
+  never rasterises or flattens. The Select tool drags the pasted placement as
+  a model‑only proxy; on save it is written once, as a real image. After a
+  real save/reopen the placement remains a native image object (still
+  selectable with Edit object), consistent with every other native image.
+
+Gates: `npm run test:objects`, `test:image`, `test:imagemarquee`,
+`test:flatobject`, `test:layerreselect` and `test:imageclip` (19 checks:
+native copy, layer paste, shared XObject ref, Select move, cut, re‑paste,
+proxy re‑copy, save/reload persistence).
+
 ---
 
 ## Opening
@@ -345,7 +448,7 @@ The app **boots straight into the editor workspace** — ribbon, tabs, sidebars 
 status bar are live from the first frame, with a compact empty‑workspace card on
 the canvas offering *Open a PDF* / *Create blank PDF* / *Images → PDF*. There is no
 landing page in the way; the full Welcome/Recent screen is still available from
-**Help ▸ Start page** (`Ctrl+Shift+H`).
+**Help ▸ Start page** (`Ctrl+Alt+H`).
 
 ---
 
@@ -355,29 +458,49 @@ The menu bar follows the de‑facto PDF editor standard used by Acrobat, Foxit,
 Nitro and PDF‑XChange, and mirrors the ribbon modes so the two never disagree:
 
 ```
-File · Edit · View · Comment · Edit PDF · Organize · Documents · Protect · Convert · Forms · AI · Window · Help
+File · Edit · View · Comment · Tools · Edit PDF · Organize · Protect · Documents · Assurance · Convert · Forms · AI · Window · Help
 ```
 
-- **File** — New, Open, Recent, Save / Save As / Save a Copy, Create from
-  Images, **Export ▸** (Text, Pages as Images, Comments), Print, Document
-  Properties, Close, Exit.
-- **Edit** — Undo/Redo, Cut/Copy/Paste, Select All, Find, Preferences.
+- **File** — New, Open, Recent, Save / Save As / Save a Copy, Restore Previous
+  Version, Create from Images, **Export ▸** (Text, Pages as Images, Comments),
+  Print, Document Properties, Close, Exit.
+- **Edit** — Undo/Redo, Cut/Copy/Paste, Select All, Select/Hand tool, Find,
+  Preferences.
 - **View** — Zoom (In/Out, Actual Size, Fit Page, Fit Width, Reset), page
-  layout (Single/Continuous/Facing), Rotate, Dark mode, Presentation,
-  **Read This Page Aloud**, **Read Aloud Settings…**, panels.
-- **Comment** — annotation & markup tools (Highlight…Redact, Stamp, Signature).
-- **Edit PDF** — content modification (Edit Text, Whiteout, OCR, Watermark,
-  Header & Footer, Bates numbering).
-- **Organize** — page management (Insert, Extract, Delete, Rotate, Merge, Split).
-- **Documents** — batch document tools (see below).
-- **Forms**, **Protect** (AI Smart Redact, encrypt / redact), **AI** (Ask,
-  Agent, Summarize, Extract Data, Translate, Rewrite, Proofread, **Contract
-  Review**, **Document Outline**, Configure), **Window**, **Help**.
+  layout (Single/Continuous/Facing/Cover), grid, reverse view, rotate, dark
+  mode, **Colour Theme** (nine palettes + gallery), rulers/clear guides,
+  presentation, focus mode, high contrast, **Read This Page Aloud**, panels.
+- **Comment** — annotation & markup tools (Highlight…Redact, Stamp, Signature,
+  drawing, measure, format painter, eyedropper).
+- **Tools** — the complete 36‑tool catalogue grouped Select & navigate / Text &
+  markup / Draw & shapes / Edit & measure.
+- **Edit PDF** — Direct Editor, Whiteout, Add/Remove Link, Find & Replace, OCR
+  (current page / all scanned), Document Fonts, Watermark, Header & Footer,
+  Bates numbering.
+- **Organize** — page management (Insert, Extract, Delete, Rotate, Duplicate,
+  Replace, Reverse, Crop, Merge, Split, Split by bookmarks / blank pages) and
+  **Auto Bookmarks from Headings**.
+- **Protect** — AI Smart Redact, encrypt with password, apply & sanitize
+  redactions, unlock form fields, sanitize document.
+- **Documents** — 20+ batch document tools, **Automate (Pipeline)** and
+  **Hot Folder** (see below).
+- **Assurance** — Security Inspector, Accessibility Checker, Flatten &
+  Sanitize, safe accessibility fixes, Version Timeline, Trust Centre, panels.
+- **Convert** — PDF to Word (AI), HTML, RTF, EPUB, Markdown, plain text,
+  images; Images → PDF.
+- **Forms** — add text/checkbox/radio/dropdown/signature fields, import/export
+  data, reset.
+- **AI** — Ask AI, Verified Edit Plan, AI Agent, Summarize, Summarize All,
+  Extract Structured Data, Translate, Rewrite Selection, Proofread, Contract
+  Review, Document Outline, **My AI Skills**, Configure.
+- **Window** and **Help** — Start page, Keyboard Shortcuts, About, License &
+  attribution, Make AiPDF your default PDF app.
 
 Standard accelerators are used throughout: `Ctrl+N/O/S/P/W`, `Ctrl+Shift+S`,
 `Ctrl+Z` / `Ctrl+Shift+Z`, `Ctrl+F`, `Ctrl+D` (Document Properties),
-`Ctrl+0/1` (fit page/width), `Ctrl+,` on macOS / `Ctrl+K` on Windows for
-Preferences. Single‑key tool shortcuts (`V H U S Q N C T R O L A P E K I X`)
+`Ctrl+0/1` (fit page/width), `Ctrl+,` for Preferences, `Ctrl+K` for the command
+palette, `Ctrl+Alt+E` for the verified edit plan, `Ctrl+Alt+A` for the AI
+agent. Single‑key tool shortcuts (`V H U S Q N C T R O L A P E K I X`)
 match Acrobat/Foxit muscle memory.
 
 ## Running
@@ -574,13 +697,63 @@ untouched.
 
 ---
 
+## AI Skills — reusable prompt library
+
+**AI ▸ My AI Skills…**, the **Skills** chip in the AI dock, or `Ctrl+K` ▸
+*My AI Skills…* opens a local prompt library. Four skills ship built in —
+**Executive brief**, **Key clauses**, **Stakeholder questions** and **What
+changed on this page** — and **Copy as custom skill** turns any of them (or a
+blank form) into your own.
+
+| Field | What it controls |
+| --- | --- |
+| **Skill name** | The name shown in the list, dock chip and command palette. |
+| **One‑line hint** | The subtitle that explains when to reach for it. |
+| **Applies to** | `Current page`, `Whole document`, `All open documents` or `Selection` — decides what context is sent. |
+| **Prompt** | The instruction template. `{{title}}`, `{{page}}`, `{{pages}}`, `{{selection}}`, `{{author}}` and `{{date}}` expand from the open document; unknown placeholders are left visible instead of silently disappearing. |
+
+Skills are stored in local settings (`aiSkills`), never uploaded, and cannot
+leave the machine. Running one goes through the normal `ai.ask()` pipeline, so
+the egress consent prompt, untrusted‑document fencing and `[p.N]` citations
+apply exactly as they do to a typed question. Built‑ins can be overridden by
+saving a custom skill with the same id; custom skills can be deleted at any
+time. Gates: `npm run test:cap-core` (pure normalisation/expansion) and
+`npm run test:capabilities` (dialog, persistence, run).
+
+---
+
+## Auto Bookmarks — a real outline written into the file
+
+**Organize ▸ Auto Bookmarks from Headings…** (command palette: *Auto Bookmarks
+from headings…*) reads the document's own typography and writes a genuine PDF
+outline — not a display‑only tree. Detection is offline and conservative:
+
+- Lines are merged by baseline and headings are ranked by **distinct font
+  sizes** (largest = level 1, up to three levels) rather than a ratio to the
+  largest title, so a 24 pt title, 16 pt section head and 13 pt sub‑head all
+  keep their own level.
+- Footers, numeric‑only lines and long paragraphs are rejected — a wrong
+  bookmark is worse than no bookmark — and the tree is bounded.
+- On save the writer registers real `/Outlines` items with `/Dest` page
+  destinations through pdf-lib, so the outline survives Save, reopens in
+  pdf.js `getOutline()` and appears in Acrobat, Foxit and every other reader's
+  bookmark panel.
+
+`commitSavedBytes()` clears the pending outline after a save, so a second save
+never re‑applies a stale bookmark tree. Gates: `npm run test:cap-core` and
+`npm run test:capabilities` (round‑trips the saved file through
+`getOutline()`).
+
+---
+
 ## Documents — batch document tools
 
-Twenty tools that act on a whole document rather than one page. They live in
-the menu bar (**Documents**) and the command palette (`Ctrl+K` ▸ *Documents*).
-The original five push into the same rebuild pipeline that Save uses; the
-fifteen Stirling-PDF ports (v2.8) follow the same rule — so what you see in
-the dialog is exactly what lands in the file.
+Twenty‑two tools that act on a whole document rather than one page. They live
+in the **Documents** ribbon tab, the menu bar and the command palette
+(`Ctrl+K` ▸ *Documents*). The original five push into the same rebuild
+pipeline that Save uses; the fifteen Stirling-PDF ports (v2.8) follow the same
+rule — so what you see in the dialog is exactly what lands in the file.
+**Batch Workbench** and **Hot Folder** run that pipeline over many files.
 
 | Tool | What it does |
 | --- | --- |
@@ -604,6 +777,7 @@ the dialog is exactly what lands in the file.
 | **Repair…** *(Stirling port)* | Header/trailer/object health check, then rebuild-by-`copyPages`, skipping unreadable pages and reporting what survived. |
 | **Manage Attachments…** *(Stirling port)* | Add / extract / remove embedded files (the model already round-trips them through save). |
 | **Automate (Pipeline)…** *(Stirling Automate)* | Runs ticked tools in one pass — sanitize, remove-blanks, compress, grayscale, flatten — then rebuilds once. |
+| **Hot Folder…** *(v2.30)* | Watches user-chosen folders and processes new PDFs unattended with a saved Batch Workbench recipe — see [Hot Folder](#hot-folder--unattended-batch-automation). |
 | **Batch Workbench…** | Processes multiple PDFs with bounded concurrency, reusable recipes, pause/resume, per-file audit results, and individual Save As outputs. |
 
 > Raster-based tools (Compress, N-up, poster, booklet, single-strip, Flatten,
@@ -632,6 +806,55 @@ on it), and the copy keeps annotations, rotation and inherited resources.
 
 ---
 
+## Hot Folder — unattended batch automation
+
+**Documents ▸ Hot Folder — watch a folder…** (or the command palette) watches
+folders you choose and processes every new PDF with a saved **Batch Workbench
+recipe** — no clicks per file.
+
+- **Grant‑checked watching.** The main process watches only directories picked
+  through the native folder dialog, debounces bursts (400 ms) and announces
+  new PDFs to the renderer, which does the work through the same
+  `fs:read`/`fs:write` channels and batch engine the on‑demand workbench uses.
+- **Safe output.** Results are written beside the source (or to the chosen
+  output folder) with a `-processed` suffix and never overwrite an existing
+  file — collisions become ` (2)`, ` (3)`, … The `generatedOutputs` set
+  ignores the folder's own output, so an in‑place run cannot loop forever.
+- **Visible state.** Pause/resume or remove a watcher, and see a recent
+  activity list with done/failed status for each dropped file.
+- Purely local: no upload, no telemetry, no service.
+
+Gates: `npm run test:cap-core` (pure helpers) and `npm run test:capabilities`
+(watcher start/stop, real file processed, self‑output ignored).
+
+---
+
+## PDF → Word (AI) and other conversions
+
+The **Convert** ribbon tab (and **Convert** menu) turns a PDF into editable
+formats:
+
+- **Word (AI)…** — each selected page is read by your configured vision model
+  and returned as semantic HTML (headings, paragraphs, lists and tables, with
+  `colspan` preserved), then packed into a genuine OOXML `.docx` by the
+  in‑house ZIP writer. Gemini gets a native single‑page PDF (so tables and
+  headings survive); every other provider gets a 200/240‑DPI raster. Two modes:
+  **Standard** for born‑digital pages and **OCR** for scans/photos. A page
+  range picker and live progress bar run the job; a page that fails is marked
+  in place, and a misconfigured endpoint stops immediately with the reason
+  instead of failing page after page.
+- **HTML, RTF, EPUB, Markdown, plain text** — text exports built from the same
+  page collector (RTF escapes non‑ASCII as `\uN?`, EPUB is a valid ZIP
+  container).
+- **To images…** (PNG/JPEG at a chosen DPI) and **From images…** (build a PDF
+  from pictures).
+- **File ▸ Export** still offers text, pages as images and comments.
+
+Gate: `npm run test:pdf2word` (pure DOCX writer + full pipeline with a
+scripted provider).
+
+---
+
 ## Testing
 
 Run the complete required matrix with:
@@ -640,7 +863,10 @@ Run the complete required matrix with:
 npm test
 ```
 
-This chains the fast policy/unit suites, Electron render/edit/trust tests, the 120-page viewer benchmark, the Anna fresh-profile E2E, and the web build. The same command runs in `.github/workflows/ci.yml` on Windows for every PR and push to `main`.
+This chains the fast policy/unit suites, Electron render/edit/trust tests, the
+120-page viewer benchmark, the Anna fresh-profile E2E, and the web build. The
+same command runs in `.github/workflows/ci.yml` on Windows for every PR and
+push to `main`.
 
 Headless, assertion‑based checks (no display required):
 
@@ -649,16 +875,26 @@ node scripts/smoke-pdf.mjs            # Node: pdf-lib ops (annot AP, encrypt AES
 node scripts/reflow-test.mjs          # Node: content-stream text engine (walk/group/excise primitives)
 node scripts/make-fixtures.mjs        # regenerate the test fixture PDF
 
-# Assurance / appearance / packaging (v2.25–v2.26):
+# Assurance / appearance / packaging (v2.25–v2.31):
 npm run test:forensics                # Node: 64 offline byte-level forensic + PDF/UA checks
 npm run test:assurance                # real app: dialogs, panels, ledger, timeline, agent API (34)
-npm run test:appearance               # real app: 36 tools + 9 palettes + gallery + menu wiring
+npm run test:appearance               # real app: 36 tools + 9 palettes + gallery + menu wiring + token source
+npm run test:toolbar                  # real app: icon-only buttons, one icon size, resize never squashes the ribbon
+npm run test:ux-verify                # real app: computed-style contrast and geometry checks
 npm run test:stirling                 # Node: document-tool planners incl. the pipeline queue
 npm run test:pipeline                 # Node: page numbers / watermark really land in saved bytes
 npm run test:icon                     # static + packaged icon frames from the newest installer
 npm run test:thumbshell               # Windows shell thumbnails: COM probe + pixel assertions
+npm run test:thumbnail                # real app: in-app first-page previews on the Start page and recents
 npm run build:thumb                   # rebuild vendor/thumbnail/AiPdfThumbnailProvider.dll (Zig/MinGW)
 npm run test:asar                     # every app.asar entry is byte-identical to its source
+
+# Capabilities added in v2.30 (AI Skills, Auto Bookmarks, Hot Folder):
+npm run test:cap-core                 # Node: pure skill normalisation/expansion, heading detection, watcher helpers
+npm run test:capabilities             # real app: skills dialog + run path, outline written into bytes, hot-folder wiring
+
+# PDF → Word (AI) and conversions:
+npm run test:pdf2word                 # Node: OOXML writer + full pipeline with a scripted vision provider
 
 # Tables (detection + cell-scoped editing):
 npm run test:tables                   # Node: detector unit suite (31) + real fixture (24) + cell split (19)
@@ -675,6 +911,7 @@ npm start -- --agent-test            # agent tool registry, page-range parsing, 
 # Launch integrity (needs a desktop session):
 node scripts/launch-test.mjs         # the app actually OPENS: a visible window, rAF firing, renderer booted
 node scripts/ui-shot.mjs             # real screenshots of both themes into .smoke/
+node scripts/readme-shot.mjs         # regenerate screenshots/aipdf-editor*.png from the real app (1440×900)
 
 # Trust layer (see "Verified AI editing" and "Save reliability"):
 npm run test:trust                   # node: crash-safe save — atomic swap, kept previous version, an interrupted
@@ -685,11 +922,27 @@ npm run test:redact                  # real app: the text under a mark is captur
 npm run test:editplan                # real app with a scripted model: planning cannot mutate, unresolvable
                                      # operations stay visible, nothing is written before approval, and each
                                      # approved change is confirmed in the rebuilt file (19 checks)
+npm run test:save-truth              # real app: an edit shown on screen is really in the saved bytes, twice in a row
+npm run test:trust-preview           # real app: original vs candidate pixels/text, changed regions, override path
+npm run test:siguard                 # signature detection: applied signature warns before save, empty field does not
+npm run test:visualdiff              # Node: pixel-diff + changed-region classification
+npm run test:visual-context          # Node: page-image context selection for vision edits
 
 # OCR (offline engine):
 npm run test:ocr                     # real app: image-only page → Recognize → edit → saved file searchable (16 checks)
 npm run test:ocr-server              # node: every OCR asset resolves in the dev AND the packaged layout (17 checks)
 AIPDF_TARGET=packaged npm run test:ocr-packaged   # the built app: same, against the real installer tree (12 checks)
+
+# AI providers, batch and web edition:
+npm run test:local-ai                # Node: local Ollama/LM Studio detection and no-key profile
+npm run test:local-ai-ui             # real app: key field stays visible for keyless desktop presets
+npm run test:batch                   # Node: batch recipe normalisation
+npm run test:batch-file              # real app: Batch Workbench end-to-end with real files
+npm run test:secure-settings         # Node: safeStorage sealing + web credentials stay memory-only
+npm run test:relay                   # Node: web relay allowlist + signed-token policy
+npm run test:web-workspace           # real browser: opt-in persistent workspace in IndexedDB
+npm run test:anna-adapter            # Node: Anna host adapter contract
+npm run test:anna-e2e                # real app: Anna fresh-profile E2E (33 checks)
 
 # Documents menu (Compare / Overlay / Scale / Remove Blank Pages / Adjust Colors + 15 Stirling ports):
 npm run test:tools                   # node: the pure engines — compare.js diff maths, docxtools.js ops (37 checks)
@@ -699,10 +952,12 @@ npm run test:doctools                # real app over CDP: all five tools end-to-
 
 # Edit Object tool (objects on the page, read from the file — not from pixels):
 node scripts/image-objects-test.mjs  # node: the core — containers, inline images, paint order (76 checks)
-node scripts/image-pdf-test.mjs      # node: the adapter — save/reopen, shared forms copied, not mutated (25 checks)
+node scripts/image-pdf-test.mjs      # node: the adapter — save/reopen, shared forms copied, not mutated (30 checks)
 npm run test:image                   # real app: select, move, resize, rotate, fade, crop, replace, delete (22 checks)
 npm run test:imagemarquee            # real app: a drag is a marquee, a press is a click (9 checks)
 npm run test:flatobject              # real app: a flat-looking page — paint order, a logo inside a form (12 checks)
+npm run test:layerreselect           # real app: lifted layers stay selectable/editable and carry their white backing
+npm run test:imageclip               # real app: native copy/cut/paste into a layer, Select drag, save/reload (19 checks)
 ```
 
 Each app mode prints a `BOOT_TEST` / `FUNC_TEST` / `EDIT_TEST` / `AI_TEST` JSON
@@ -722,22 +977,28 @@ window (via `scripts/win-visible.ps1`) and that `requestAnimationFrame` fires.
 
 ## Project status
 
-- View, comment, edit, organize, forms, protect, and AI pipelines are
-  implemented and verified end‑to‑end via the headless tests above.
+- **Current release: v2.31.3** (tag `v2.31.3`, `main`). View, comment, edit,
+  organize, forms, protect, convert, batch and AI pipelines are implemented and
+  verified end‑to‑end via the headless tests above.
 - The trust layer is measured rather than claimed: an interrupted save leaves
   the previous file whole, a cover‑only redaction fails its own integrity check,
   a plan cannot mutate anything before you approve it, and an approved change is
   confirmed in the bytes that were written (`test:trust`, `test:redact`,
-  `test:editplan`).
-- v2.25 added an offline **checker and repair surface** for PDF/UA / WCAG
+  `test:editplan`, `test:save-truth`).
+- **v2.30** added three workflow capabilities: reusable **AI Skills**, offline
+  **Auto Bookmarks** written into the saved PDF, and **Hot Folder** unattended
+  batch processing. **v2.31** consolidated the interface on one token source,
+  one optical icon size and an icon‑only ribbon; **v2.31.2 / v2.31.3** made
+  lifted layers stay editable and kept copied images native.
+- **v2.25** added an offline **checker and repair surface** for PDF/UA / WCAG
   (tag order, `/Lang`, alt text, headings, table structure) plus document
   forensics, the Trust Center ledger and a local version timeline. The checker
   reports uncertain repairs rather than pretending they succeeded.
 - Still open against the same checklist: **writing** tagged PDF / PDF‑UA output
-  from scratch (the checker does not author a full `/StructTreeRoot`), a visual
-  page‑image diff alongside the text diff, batch operations across a folder of
-  files, a full MCP server transport, and PDF→Excel. Cryptographic *signing* is
-  out of scope — the app protects existing signatures rather than creating them.
+  from scratch (the checker does not author a full `/StructTreeRoot`), PDF/A
+  validation, settings search, a full MCP server transport, PDF→Excel and
+  real‑time multi‑user review. Cryptographic *signing* is out of scope — the
+  app protects existing signatures rather than creating them.
 - The old "legacy red" list is gone: it was caused by CDP suites sharing one
   Electron `userData` profile and by stale harness hit points (presses below
   the viewport, the Direct Editor's ask‑for‑text dialog, hidden‑panel SVGs).

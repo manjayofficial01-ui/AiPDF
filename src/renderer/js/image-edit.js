@@ -98,7 +98,7 @@ let hinted = false;
 function hintOnce() {
   if (hinted) return;
   hinted = true;
-  toast('Edit object: click an object or box it to select all of it; drag inside an image to select just that area (white margins are ignored). Alt+click picks the object underneath.', 'info', 8000);
+  toast('Edit object: click a picture on a scanned page to select just that object (white paper is ignored); box an area to select it all; Alt+click picks the whole image underneath.', 'info', 8000);
 }
 
 function clearSelection() {
@@ -337,6 +337,117 @@ async function contentBounds(i, area) {
   ];
 }
 
+/**
+ * Click-to-detect on a page that is one bitmap. Flood-fill the non-paper
+ * pixels around the press, so the selection hugs the object's visible edge
+ * instead of taking the whole page — and its white margins — with it. Unlike
+ * the marquee's min/max bounds, this follows ONE connected object: a second
+ * picture elsewhere on the scan is not swallowed into the selection.
+ *
+ * Returns { bounds } for the detected ink, { white: true } when the press was
+ * on paper, or { whole: true } when the ink fills (or floods past) the whole
+ * placement, in which case the ordinary whole-object selection is used.
+ */
+async function detectInkAt(i, pt, o, v) {
+  const shot = await renderPageRegion(i, 2.5);
+  if (!shot) return null;
+  const { v: rv, ctx, cw, ch } = shot;
+  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+  const b = o.bounds;
+  const ab = [rv.convertToViewportPoint(b[0], b[1]), rv.convertToViewportPoint(b[2], b[3])];
+  const x0 = clamp(Math.floor(Math.min(ab[0][0], ab[1][0])), 0, cw - 1);
+  const y0 = clamp(Math.floor(Math.min(ab[0][1], ab[1][1])), 0, ch - 1);
+  const x1 = clamp(Math.ceil(Math.max(ab[0][0], ab[1][0])), x0 + 1, cw);
+  const y1 = clamp(Math.ceil(Math.max(ab[0][1], ab[1][1])), y0 + 1, ch);
+  const w = x1 - x0, h = y1 - y0;
+  const data = ctx.getImageData(x0, y0, w, h).data;
+  const ink = (p) => data[p] < WHITE_CUTOFF || data[p + 1] < WHITE_CUTOFF || data[p + 2] < WHITE_CUTOFF;
+  const seedV = rv.convertToViewportPoint(pt[0], pt[1]);
+  const sx = clamp(Math.round(seedV[0]) - x0, 0, w - 1);
+  const sy = clamp(Math.round(seedV[1]) - y0, 0, h - 1);
+  if (!ink((sy * w + sx) * 4)) return { white: true };
+
+  const LIMIT = 4_000_000;
+  const seen = new Uint8Array(w * h);
+  const stack = new Int32Array(Math.min(w * h, LIMIT));
+  let top = 0, count = 0, minX = sx, minY = sy, maxX = sx, maxY = sy;
+  stack[top++] = sy * w + sx;
+  seen[sy * w + sx] = 1;
+  let overflow = false;
+  while (top) {
+    const pix = stack[--top];
+    count++;
+    if (count > LIMIT) { overflow = true; break; }
+    const px = pix % w, py = (pix / w) | 0;
+    if (px < minX) minX = px;
+    if (px > maxX) maxX = px;
+    if (py < minY) minY = py;
+    if (py > maxY) maxY = py;
+    const neighbours = [
+      px > 0 ? pix - 1 : -1, px < w - 1 ? pix + 1 : -1,
+      py > 0 ? pix - w : -1, py < h - 1 ? pix + w : -1,
+    ];
+    for (const n of neighbours) {
+      if (n < 0 || seen[n]) continue;
+      seen[n] = 1;
+      if (ink(n * 4)) {
+        if (top >= stack.length) { overflow = true; break; }
+        stack[top++] = n;
+      }
+    }
+    if (overflow) break;
+  }
+  if (overflow) return { whole: true };
+  // One source pixel of breathing room, so anti-aliased edges are not shaved.
+  const a = rv.convertToPdfPoint(x0 + Math.max(0, minX - 1), y0 + Math.max(0, minY - 1));
+  const c = rv.convertToPdfPoint(x0 + Math.min(w, maxX + 2), y0 + Math.min(h, maxY + 2));
+  const bounds = [
+    Math.max(b[0], Math.min(a[0], c[0])), Math.max(b[1], Math.min(a[1], c[1])),
+    Math.min(b[2], Math.max(a[0], c[0])), Math.min(b[3], Math.max(a[1], c[1])),
+  ];
+  const cover = (bounds[2] - bounds[0]) * (bounds[3] - bounds[1])
+    / Math.max(1e-6, (b[2] - b[0]) * (b[3] - b[1]));
+  return cover > 0.98 ? { whole: true } : { bounds };
+}
+
+/** Resolve a click on a page-sized bitmap: detect the object under the
+ *  cursor. Alt+click keeps the old behaviour (step through whole objects). */
+async function detectClickArea(i, v, pt, o) {
+  busy = true;
+  document.body.classList.add('img-edit-busy');
+  let found = null;
+  try { found = await detectInkAt(i, pt, o, v); }
+  catch { found = null; }
+  finally {
+    busy = false;
+    document.body.classList.remove('img-edit-busy');
+  }
+  if (!found) { selectTarget(i, o, v); return; }   // a failed render must not lose the click
+  if (found.whole) { selectTarget(i, o, v); return; }
+  if (found.white) {
+    clearSelection();
+    toast('No object here — white paper is not an object. Click the picture, or box an area.', 'info', 4200);
+    return;
+  }
+  selectArea(i, o, found.bounds, v);
+}
+
+async function resolveClick(i, v, pt, list, cycle) {
+  if (cycle) { pickAtPoint(i, v, pt, list, true); return; }
+  const hit = topObjectAt(i, pt, list);
+  if (!hit) {
+    clearSelection();
+    const note = describePage(list);
+    if (note) toast(note, 'info', 5200);
+    return;
+  }
+  if (hit.kind === 'image' && !hit.clipped && isFullPage(hit, v)) {
+    await detectClickArea(i, v, pt, hit);
+    return;
+  }
+  pickAtPoint(i, v, pt, list, false);
+}
+
 /** Area Direct Edit: the target is the image content inside the marquee, not
  *  the whole placement. `areaOf` keeps the original object so "Whole image"
  *  can step back to ordinary object selection. */
@@ -361,10 +472,23 @@ function selectTarget(i, o, v) {
 }
 
 /**
- * A click picks the TOP-MOST object under the pointer: the PDF paints later
- * objects over earlier ones, so the last one drawn is the one the reader
- * actually sees. Picking the bottom-most one is the classic "why did it
- * select the background" bug.
+ * The top-most object under a point: the PDF paints later objects over
+ * earlier ones, so the last one drawn is the one the reader actually sees.
+ * Picking the bottom-most one is the classic "why did it select the
+ * background" bug.
+ */
+function topObjectAt(i, pt, list) {
+  let best = null, count = 0;
+  for (const o of list) {
+    if (!insideQuad(hitQuad(i, o), pt)) continue;
+    count++;
+    if (!best || o.order > best.order) best = o;
+  }
+  return best ? { ...best, underneath: Math.max(0, count - 1) } : null;
+}
+
+/**
+ * A click picks the top-most object under the pointer.
  *
  * Alt+click steps DOWN through the objects stacked under the pointer, so a
  * logo drawn inside a Form XObject can still be reached as the whole group.
@@ -538,7 +662,7 @@ async function beginPickDrag(e, i, canvas, v, start, alreadyUp = false) {
   if (alreadyUp) {
     try {
       const list = await ensureObjects(i);
-      pickAtPoint(i, v, start, list, cycle);
+      await resolveClick(i, v, start, list, cycle);
     } catch (err) {
       toast(String(err?.message || err), 'err', 6500);
     }
@@ -571,7 +695,7 @@ async function beginPickDrag(e, i, canvas, v, start, alreadyUp = false) {
     preview?.remove();
     try {
       const list = await ensureObjects(i);
-      if (!moved) return pickAtPoint(i, v, start, list, cycle);
+      if (!moved) return resolveClick(i, v, start, list, cycle);
       const end = ev?.clientX == null ? null : toPdf(v, canvas, ev.clientX, ev.clientY);
       if (!end) return;
       await pickInRect(i, v, [
@@ -603,6 +727,14 @@ async function ensureObjects(i) {
     busy = false;
     document.body.classList.remove('img-edit-busy');
   }
+}
+
+/** The already-listed objects for a page, or null when the list is stale.
+ *  A press on the selection box uses this so the common case stays instant. */
+function cachedObjects(i) {
+  const doc = activeDoc();
+  const key = `${doc?.id || ''}|${i}|${doc?.bytes?.length || 0}`;
+  return key === cacheKey && listPage === i ? objects : null;
 }
 
 async function refreshViewport() {
@@ -643,8 +775,8 @@ function drawSelection() {
       handle.addEventListener('pointerdown', (e) => startResize(e, corner));
       box.appendChild(handle);
     }
-    box.addEventListener('pointerdown', startMove);
   }
+  box.addEventListener('pointerdown', (e) => onBoxPress(e, readOnly));
   page.appendChild(box);
 
   const bar = buildToolbar();
@@ -1000,6 +1132,36 @@ function setBoxBounds(bounds) {
 }
 
 /**
+ * A press on the selection box. The box is painted over the object it marks —
+ * and a page-sized image's box covers the WHOLE page, so a press on a smaller
+ * object drawn over it (a layer lifted with "New layer", for instance) used
+ * to be swallowed by the box and dragged the big image instead. Every press
+ * therefore hit-tests the page first: when a different object is under the
+ * pointer the selection switches to THAT object and the drag edits it. A
+ * read-only box (area selection, cropped section) only switches.
+ */
+async function onBoxPress(e, readOnly) {
+  if (e.button !== 0 || busy || !ui || e.altKey) return;
+  if (e.target.closest('.img-handle')) return;   // a handle owns its own press
+  e.preventDefault();
+  e.stopPropagation();
+  if (!readOnly) return startMove(e);
+  const sel = target;
+  const pi = pageIndex;
+  let v = vp;
+  try { v = v || await viewportFor(pi); } catch { return; }
+  if (!v || !ui || target !== sel || pageIndex !== pi) return;
+  vp = v;
+  const start = toPdf(v, ui.canvas, e.clientX, e.clientY);
+  if (!start) return;
+  let list = cachedObjects(pi);
+  if (!list) { try { list = await ensureObjects(pi); } catch { list = null; } }
+  if (!list || !ui || target !== sel || pageIndex !== pi) return;
+  const hit = topObjectAt(pi, start, list);
+  if (hit && hit.id !== sel.id) selectTarget(pi, hit, v);
+}
+
+/**
  * A move is tracked on the WINDOW, not on the selection box. The box is
  * rebuilt whenever the page re-renders — and a big page re-lays out while you
  * drag it — so a gesture bound to the box would lose its pointerup and the
@@ -1007,37 +1169,84 @@ function setBoxBounds(bounds) {
  */
 async function startMove(e) {
   if (e.button !== 0 || busy || !ui || e.altKey) return;
+  if (e.target.closest('.img-handle')) return;
   e.preventDefault();
   e.stopPropagation();
   const { canvas } = ui;
+  const sel = target;
+  const pi = pageIndex;
   let v = vp;
-  try { v = v || await viewportFor(pageIndex); } catch { return; }
-  if (!v) return;
+  try { v = v || await viewportFor(pi); } catch { return; }
+  if (!v || !ui || target !== sel || pageIndex !== pi) return;
   vp = v;
   const start = toPdf(v, canvas, e.clientX, e.clientY);
   if (!start) return;
-  const b0 = target.bounds.slice();
-  const onMove = (ev) => {
+
+  // Capture the gesture on the window straight away: the box is rebuilt on
+  // every re-render, and a fast click can be released while the hit-test
+  // below is still resolving.
+  const g = { dx: 0, dy: 0, moved: false, up: false, armed: null };
+  const track = (ev) => {
     const p = toPdf(v, canvas, ev.clientX, ev.clientY);
     if (!p) return;
-    const dx = p[0] - start[0], dy = p[1] - start[1];
-    dragBounds = [b0[0] + dx, b0[1] + dy, b0[2] + dx, b0[3] + dy];
+    g.dx = p[0] - start[0];
+    g.dy = p[1] - start[1];
+    if (!g.moved && Math.hypot(g.dx, g.dy) < 0.5) return;
+    g.moved = true;
+    g.armed?.();
+  };
+  const release = (ev) => {
+    if (ev && ev.clientX != null) {
+      const p = toPdf(v, canvas, ev.clientX, ev.clientY);
+      if (p) {
+        g.dx = p[0] - start[0];
+        g.dy = p[1] - start[1];
+        if (Math.hypot(g.dx, g.dy) >= 0.5) g.moved = true;
+      }
+    }
+    g.up = true;
+    window.removeEventListener('pointermove', track, true);
+    window.removeEventListener('pointerup', release, true);
+    window.removeEventListener('pointercancel', release, true);
+    g.armed?.();
+  };
+  window.addEventListener('pointermove', track, true);
+  window.addEventListener('pointerup', release, true);
+  window.addEventListener('pointercancel', release, true);
+
+  // What is actually under the pointer? The box marks one object, but a
+  // press inside it can land on another object painted on top of it.
+  let list = cachedObjects(pi);
+  if (!list) { try { list = await ensureObjects(pi); } catch { list = null; } }
+  if (!list || !ui || pageIndex !== pi || target !== sel) return;
+  const hit = topObjectAt(pi, start, list);
+  if (hit && hit.id !== sel.id) selectTarget(pi, hit, v);
+  if (!ui || pageIndex !== pi || !target) return;
+
+  const b0 = target.bounds.slice();
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    dragBounds = null;
+    if (!g.moved || Math.hypot(g.dx, g.dy) < 0.5) {
+      // A press without a drag on the page image is a request to detect the
+      // object under the cursor, not to keep the whole-page selection.
+      if (target?.kind === 'image' && !target.clipped && isFullPage(target, v)) {
+        void detectClickArea(pi, v, start, target);
+      } else drawSelection();
+      return;
+    }
+    void apply({ dx: g.dx, dy: g.dy });
+  };
+  g.armed = () => {
+    if (done) return;
+    if (g.up) { finish(); return; }
+    if (!g.moved) return;
+    dragBounds = [b0[0] + g.dx, b0[1] + g.dy, b0[2] + g.dx, b0[3] + g.dy];
     setBoxBounds(dragBounds);
   };
-  const finish = async (ev) => {
-    window.removeEventListener('pointermove', onMove, true);
-    window.removeEventListener('pointerup', finish, true);
-    window.removeEventListener('pointercancel', finish, true);
-    const p = toPdf(v, canvas, ev.clientX, ev.clientY);
-    dragBounds = null;
-    if (!p) return drawSelection();
-    const dx = p[0] - start[0], dy = p[1] - start[1];
-    if (Math.hypot(dx, dy) < 0.5) drawSelection();
-    else await apply({ dx, dy });
-  };
-  window.addEventListener('pointermove', onMove, true);
-  window.addEventListener('pointerup', finish, true);
-  window.addEventListener('pointercancel', finish, true);
+  if (g.up || g.moved) g.armed();
 }
 
 async function startResize(e, corner) {

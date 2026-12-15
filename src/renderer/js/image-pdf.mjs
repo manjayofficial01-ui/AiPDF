@@ -1,4 +1,4 @@
-import { inspectImagePlacements, buildImageEdit, buildObjectEdit } from './image-objects.mjs';
+import { inspectImagePlacements, buildImageEdit, buildObjectEdit, changedImageMatrix } from './image-objects.mjs';
 const PAGE_LIMIT = 8 * 1024 * 1024, FILE_LIMIT = 32 * 1024 * 1024;
 function copyBytes(value, limit = FILE_LIMIT) {
   const data = value instanceof ArrayBuffer ? new Uint8Array(value) : value;
@@ -32,6 +32,38 @@ function assertEditable(PL, doc) {
 function uniqueName(PL, dict, prefix) { let n = 0; while (dict.has(PL.PDFName.of(prefix + n))) n++; return prefix + n; }
 function freeze(value) { if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); } return value; }
 const fmt = n => String(Number(n.toFixed(6)));
+const AREA_IMAGE = /^AiArea(\d+)$/;
+const areaCoverTag = imageName => 'AiAreaCover' + String(imageName).slice('AiArea'.length);
+
+/**
+ * A layer lifted with Area Direct Edit → "New layer" is a transparent cut-out
+ * painted over a white fill that hides the original pixels underneath. The
+ * fill is page content (hiding the layer leaves paper-white), tagged with the
+ * layer's own name so an edit of the lifted image moves, scales, rotates or
+ * removes that fill together with it — never leaving a white hole behind.
+ */
+function areaCover(source, imageName, matrix, remove) {
+  if (!AREA_IMAGE.test(String(imageName || ''))) return source;
+  const tag = areaCoverTag(imageName);
+  const open = '/' + tag + ' BMC';
+  const at = source.indexOf(open);
+  if (at < 0) return source;
+  const close = source.indexOf('EMC', at + open.length);
+  if (close < 0) return source;
+  const end = close + 3;
+  if (remove) return source.slice(0, at) + source.slice(end);
+  const block = [
+    open,
+    'q',
+    matrix.map(fmt).join(' ') + ' cm',
+    '1 1 1 rg',
+    '0 0 1 1 re',
+    'f',
+    'Q',
+    'EMC',
+  ].join('\n');
+  return source.slice(0, at) + block + source.slice(end);
+}
 
 /**
  * Register a new optional-content group (a real PDF layer) and make it visible
@@ -314,7 +346,9 @@ export function createImagePdfAdapter(PL) {
 
     const result = buildImageEdit(before, id, options);
     if (!nested) {
-      expectedPageSource = result.source;
+      // A lifted area layer carries its white backing with it (see areaCover).
+      const coverMatrix = options.delete ? null : changedImageMatrix(target.matrix, options);
+      expectedPageSource = areaCover(result.source, target.name, coverMatrix, !!options.delete);
       pageResources.set(PL.PDFName.of('XObject'), pageXObjects);
       page.node.set(PL.PDFName.of('Resources'), pageResources);
       page.node.set(PL.PDFName.of('Contents'), doc.context.register(doc.context.flateStream(encode(expectedPageSource))));
@@ -411,12 +445,16 @@ export function createImagePdfAdapter(PL) {
     const w = clamped[2] - clamped[0], h = clamped[3] - clamped[1];
     // White paper under the layer, painted over the original picture. It is
     // page content, not part of the layer, so hiding the layer reveals it.
+    // The marked-content tag pairs it with the layer image (see areaCover).
+    const coverTag = areaCoverTag(imageName);
     const whiteFill = [
+      '/' + coverTag + ' BMC',
       'q',
       '1 1 1 rg',
       fmt(clamped[0]) + ' ' + fmt(clamped[1]) + ' ' + fmt(w) + ' ' + fmt(h) + ' re',
       'f',
       'Q',
+      'EMC',
     ].join('\n');
     const placement = [
       'q',

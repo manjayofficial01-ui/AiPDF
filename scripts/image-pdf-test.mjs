@@ -177,4 +177,71 @@ await test('a page with an inline image still reports the objects around it',asy
   assert.equal(s.objects.length,1);
   assert.equal(s.unsupported.length,0);
 });
+
+/* ── Area Direct Edit → "New layer": the lifted layer stays editable ───────
+ *  The cut-out is a transparent PNG painted over a white fill that hides the
+ *  original pixels. The fill is page content (hiding the layer leaves
+ *  paper-white), so editing the lifted image must move or remove that fill
+ *  with it — a layer moved or deleted must never leave a white hole behind. */
+async function pageText(bytes){
+  const doc=await PL.PDFDocument.load(bytes,{updateMetadata:false,preserveXFA:true});
+  const stream=doc.context.lookup(doc.getPage(0).node.get(PL.PDFName.of('Contents')));
+  return Buffer.from(PL.decodePDFRawStream(stream).decode()).toString('latin1');
+}
+const coverMatrixOf=(text)=>{
+  const cm=/\/AiAreaCover0 BMC\nq\n([-0-9. ]+) cm/.exec(text);
+  if(cm)return cm[1].trim().split(/\s+/).map(Number);
+  const re=/\/AiAreaCover0 BMC\nq\n1 1 1 rg\n([-0-9. ]+) re/.exec(text);
+  if(!re)return null;
+  const [x,y,w,h]=re[1].trim().split(/\s+/).map(Number);
+  return [w,0,0,h,x,y];
+};
+const near=(a,b)=>a.every((v,i)=>Math.abs(v-b[i])<1e-4);
+await test('a lifted area layer is a real, editable image with its own white backing',async()=>{
+  const s=await adapter.open(original,0);
+  const lifted=await adapter.placeAreaLayer(s,s.images[0].id,{area:[25,35,95,75],pngBytes:red,layerBase:'Image area'});
+  assert.equal(lifted.image.name,'AiArea0');
+  const text=await pageText(lifted.bytes);
+  assert.ok(text.includes('/AiAreaCover0 BMC'),'the white fill is tagged with the layer name');
+  assert.ok(text.includes('/OC /AiAreaMC0 BDC'),'the cut-out is in its own optional-content layer');
+  const after=await adapter.open(lifted.bytes,0);
+  const cut=after.images.find(i=>i.name==='AiArea0');
+  assert.deepEqual(cut.bounds.map(Math.round),[25,35,95,75]);
+  assert.equal(after.images.length,3);
+  assert.deepEqual(near(coverMatrixOf(text),cut.matrix),true);
+});
+await test('moving a lifted layer moves its white backing too',async()=>{
+  const s=await adapter.open(original,0);
+  const lifted=await adapter.placeAreaLayer(s,s.images[0].id,{area:[25,35,95,75],pngBytes:red,layerBase:'Image area'});
+  const s1=await adapter.open(lifted.bytes,0),cut1=s1.images.find(i=>i.name==='AiArea0');
+  const moved=await adapter.edit(s1,cut1.id,{dx:30,dy:20});
+  const text=await pageText(moved);
+  const cut=(await adapter.open(moved,0)).images.find(i=>i.name==='AiArea0');
+  assert.deepEqual(cut.bounds.map(Math.round),[55,55,125,95]);
+  assert.deepEqual(near(coverMatrixOf(text),cut.matrix),true,'the backing follows the layer');
+  assert.ok(!text.includes('25 35 70 40 re'),'no white patch is left at the old position');
+});
+await test('rotating a lifted layer rotates its white backing too',async()=>{
+  const s=await adapter.open(original,0);
+  const lifted=await adapter.placeAreaLayer(s,s.images[0].id,{area:[25,35,95,75],pngBytes:red,layerBase:'Image area'});
+  const s1=await adapter.open(lifted.bytes,0),cut1=s1.images.find(i=>i.name==='AiArea0');
+  const moved=await adapter.edit(s1,cut1.id,{dx:30,dy:20});
+  const s2=await adapter.open(moved,0),cut2=s2.images.find(i=>i.name==='AiArea0');
+  const rotated=await adapter.edit(s2,cut2.id,{rotation:90});
+  const text=await pageText(rotated);
+  const cut=(await adapter.open(rotated,0)).images.find(i=>i.name==='AiArea0');
+  assert.deepEqual(near(coverMatrixOf(text),cut.matrix),true,'the backing shares the layer transform');
+});
+await test('deleting a lifted layer removes its white backing and leaves the page',async()=>{
+  const s=await adapter.open(original,0);
+  const lifted=await adapter.placeAreaLayer(s,s.images[0].id,{area:[25,35,95,75],pngBytes:red,layerBase:'Image area'});
+  const s1=await adapter.open(lifted.bytes,0),cut1=s1.images.find(i=>i.name==='AiArea0');
+  const deleted=await adapter.edit(s1,cut1.id,{delete:true});
+  const text=await pageText(deleted);
+  assert.ok(!text.includes('AiAreaCover0'),'the white patch is gone');
+  assert.ok(!text.includes('/AiArea0 Do'),'the cut-out is gone');
+  const after=await adapter.open(deleted,0);
+  assert.equal(after.images.length,2);
+  assert.deepEqual(after.images[0].bounds.map(Math.round),[20,30,120,80]);
+});
 console.log(JSON.stringify({checks,failed:0,build:process.env.AIPDF_TEST_BROWSER_BUNDLE==='1'?'browser-esm':'node-commonjs',scope:'PDF-library save/reopen; no Electron UI or visual rendering'}));

@@ -9,8 +9,9 @@ import { electronPath, launchElectron, freePort } from './lib/electron-harness.m
  *  - an object drawn inside a Form XObject is selectable and reports its
  *    page coordinates;
  *  - a page with no image objects says so, instead of failing silently;
- *  - a page that is one full-page bitmap says THAT, because the picture
- *    inside a bitmap is not a separate object.
+ *  - a click on a page-sized bitmap detects the non-white object under the
+ *    cursor and ignores white paper; "Whole image" still reaches the bitmap
+ *    itself, and says so plainly ("Page image").
  *
  * Hit testing and the messages only exist on screen, so this runs against the
  * real app over CDP.
@@ -227,21 +228,30 @@ const toasts = await ev(`__it.toasts()`) || [];
 console.log('TOASTS', JSON.stringify(toasts));
 check('an object-free page explains itself', toasts.some((t) => /no image objects/i.test(t)), JSON.stringify(toasts));
 
-/* 5. A page that is one bitmap says THAT — the picture inside a bitmap is
- *    not an object, and pretending otherwise would be a lie. */
+/* 5. A page that is ONE bitmap: a click detects the object under the cursor
+ *    (its ink edge, not the whole page and its margins). "Whole image" still
+ *    gives the full-page object, named honestly as "Page image". */
 await ev(`(function(){ var p=document.querySelector('.page[data-i="2"]'); if(p) p.scrollIntoView(); return !!p; })()`);
 await sleep(600);
 const p3 = JSON.parse(await ev(`__it.point(2, 200, 150).then(JSON.stringify)`));
 await mouse('mousePressed', p3.x, p3.y);
 await sleep(50);
 await mouse('mouseReleased', p3.x, p3.y);
+await sleep(1800);
+const detected = await boxOf();
+console.log('RASTER_DETECTED', JSON.stringify(detected));
+check('a click on the bitmap detects the object edge, not the whole page',
+  !!detected && detected.w * detected.h < (400 * ppp) * (300 * ppp) * 0.85,
+  detected ? `${Math.round(detected.w)}x${Math.round(detected.h)}px vs page ${Math.round(400 * ppp)}x${Math.round(300 * ppp)}px` : 'no box');
+check('the detected object offers New layer and Whole image',
+  await ev(`(function(){ var b=[...document.querySelectorAll('.img-toolbar button')].map(function(x){return x.textContent.trim();}); return b.indexOf('New layer')>=0 && b.indexOf('Whole image')>=0; })()`));
+await ev(`(function(){ var b=[...document.querySelectorAll('.img-toolbar button')].find(function(x){return x.textContent.trim()==='Whole image';}); if(b)b.click(); return !!b; })()`);
 await sleep(800);
-console.log('RASTER_BOX', JSON.stringify(await boxOf()));
 console.log('RASTER_TOOLBAR', await ev(`(function(){ var n=document.querySelector('.img-crop-note'); return n?n.textContent:null; })()`));
 check('a full-page bitmap is named as one',
   await ev(`(function(){ var n=document.querySelector('.img-crop-note'); return !!n && /page image/i.test(n.textContent); })()`),
   await ev(`(function(){ var n=document.querySelector('.img-crop-note'); return n?n.textContent:null; })()`));
-check('the whole page is selected as one object', await ev(`(function(){ var b=document.querySelector('.img-edit-box'); if(!b) return false; var r=b.getBoundingClientRect(); var cv=document.querySelector('.page[data-i="2"] canvas.pdf').getBoundingClientRect(); return Math.abs(r.width-cv.width)<12 && Math.abs(r.height-cv.height)<12; })()`));
+check('Whole image restores the full-page object', await ev(`(function(){ var b=document.querySelector('.img-edit-box'); if(!b) return false; var r=b.getBoundingClientRect(); var cv=document.querySelector('.page[data-i="2"] canvas.pdf').getBoundingClientRect(); return Math.abs(r.width-cv.width)<12 && Math.abs(r.height-cv.height)<12; })()`));
 
 console.log('ERRORS', JSON.stringify(errs));
 console.log(problems ? `TEST_FAIL ${problems} problem(s)` : 'TEST_PASS all checks green');

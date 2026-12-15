@@ -6,7 +6,7 @@ import {
   DEFAULT_SETTINGS, applySettingsToState,
 } from './store.js';
 import * as V from './viewer.js';
-import { loadDocLayers, layerVisible } from './layers.js';
+import { loadDocLayers, layerVisible, activeLayerName } from './layers.js';
 import { loadPdfBytes, buildPages, relayout, renderVisible, scrollToPage, renderPageToCanvas, applyLayoutToDom, currentScale, pageDims, pageEl, rerenderAllPages } from './viewer.js';
 import { loadFileAnnotations, renderPageAnnotations, renderAllAnnotations, ANNOT_TYPES, makeAnnot, normalizeRect, loadAttachments } from './annots.js';
 import { loadStoredUserFonts, customFontFamilies, isUserFont, removeUserFont, registerCustomFont, getFontkit, listSystemFonts, addSystemFont } from './fonts.js';
@@ -4395,6 +4395,16 @@ function copySelectedAnnots() {
   if (!doc || !state.selection.length) return false;
   const items = state.selection.map((id) => doc.annots.find((a) => a.id === id)).filter(Boolean);
   if (!items.length) return false;
+  // A Select-tool proxy for a pasted native image copies the object again,
+  // never a raster picture of it.
+  if (items.every((a) => a.fromNativeObject)) {
+    emit('clipboard:set', items.map((a) => ({
+      kind: 'nativeImage', name: a.nativeName, page: a.page,
+      bounds: a.rect.slice(), matrix: (a.nativeMatrix || []).slice(),
+    })));
+    toast(`${items.length} image object${items.length === 1 ? '' : 's'} copied`, 'ok');
+    return true;
+  }
   clipboardBuf = items.map((a) => JSON.parse(JSON.stringify(a)));
   pasteCascade = 0;
   toast(`${items.length} ${items.length === 1 ? 'item' : 'items'} copied`, 'ok');
@@ -4405,6 +4415,12 @@ function pasteAnnots() {
   const doc = activeDoc();
   if (!doc || !clipboardBuf || !clipboardBuf.length) return false;
   const page = doc.currentPage ?? 0;
+  const native = clipboardBuf.filter((item) => item?.kind === 'nativeImage');
+  if (native.length) {
+    const step = 14 * Math.min(++pasteCascade, 6);
+    void pasteNativeImages(native, page, step);
+    return true;
+  }
   // Offset each paste so a copy onto the same page is visibly separate, and so
   // repeated Ctrl+V cascades instead of stacking on the first one. Pre-increment:
   // the very first paste must already be offset, not land on top of the original.
@@ -4413,6 +4429,10 @@ function pasteAnnots() {
     const a = JSON.parse(JSON.stringify(src));
     a.id = uid('an');
     a.page = page;
+    // An image copied with Edit object is a normal image annotation now: land
+    // on whichever layer is active AT PASTE TIME, so the same clipboard item
+    // can be dropped into any layer the user selects in the Layers panel.
+    if (a.fromImageObject) a.layer = activeLayerName() || null;
     // A pure translation by (step, step): every component moves by the same
     // amount, in both PDF axes.
     a.rect = a.rect.map((v) => v + step);
@@ -4426,11 +4446,49 @@ function pasteAnnots() {
   created.forEach((a) => addAnnot(a));
   pushHistory('paste');
   state.selection = created.map((a) => a.id);
+  // A pasted image object is a shape: arm the Select tool so it can be moved
+  // straight away, without hunting for another tool.
+  if (created.some((a) => a.fromImageObject)) setTool('select');
   renderAllAnnotations();
   renderSidebar();
   renderContext();
-  toast(`Pasted ${created.length} ${created.length === 1 ? 'item' : 'items'}`, 'ok');
+  toast(`Pasted ${created.length} ${created.length === 1 ? 'item' : 'items'}${created.some((a) => a.fromImageObject) ? ' — drag to move it' : ''}`, 'ok');
   return true;
+}
+
+/**
+ * Paste native image objects: append a Do invocation of the original image
+ * XObject in the PDF, in the layer active NOW, then add a model-only proxy so
+ * the Select tool can drag the real object like a shape.
+ */
+async function pasteNativeImages(items, page, step) {
+  const { commitNativeImagePaste } = await import('./pages.js');
+  const layer = activeLayerName();
+  const made = [];
+  try {
+    for (const item of items) {
+      const result = await commitNativeImagePaste(page, item, { dx: step, dy: step, layer });
+      if (!result.ok) { toast(result.error || 'The image could not be pasted', 'err', 6500); return; }
+      const proxy = makeAnnot('nativeImage', page, result.object.bounds, {
+        layer: layer || null,
+        nativeName: result.name,
+        nativeMatrix: result.object.matrix.slice(),
+        fromNativeObject: true,
+        text: 'Image object',
+      });
+      addAnnot(proxy);
+      made.push(proxy);
+    }
+    pushHistory('paste');
+    state.selection = made.map((a) => a.id);
+    setTool('select');
+    renderAllAnnotations();
+    renderSidebar();
+    renderContext();
+    toast(`Pasted ${made.length} image object${made.length === 1 ? '' : 's'} into ${layer || 'base content'} — drag to move`, 'ok', 6500);
+  } catch (err) {
+    toast(String(err?.message || err), 'err', 6500);
+  }
 }
 
 function renderToolProps(host, panel) {
@@ -6124,9 +6182,22 @@ export async function onMenuAction(action, payload) {
       }
       break;
     }
+    case 'edit:copy': {
+      if (state.tool === 'editImage') {
+        const m = await import('./image-edit.js');
+        if (await m.copySelectedImageObject()) break;
+      }
+      copySelectedAnnots();
+      break;
+    }
+    case 'edit:paste': pasteAnnots(); break;
     case 'edit:cut': {
-      // Copy, then remove — Acrobat's Cut. No clipboard entry existed before,
-      // so Ctrl+X did nothing at all while Ctrl+C / Ctrl+V both worked.
+      // With Edit object armed, its selection owns Ctrl+X even if an old
+      // annotation is still in the selection (a paste leaves one selected).
+      if (state.tool === 'editImage') {
+        const m = await import('./image-edit.js');
+        if (m.hasImageSelection()) { await m.cutSelectedImageObject(); break; }
+      }
       if (!copySelectedAnnots()) break;
       const ids = state.selection.slice();
       removeAnnots(ids);
@@ -6613,6 +6684,11 @@ function wireGlobal() {
     renderContext();
     if (settings.sidebar === 'layers' && settings.sidebarOpen) renderSidebar();
   });
+  // Edit object copies hand their image-annotation item to us on this bus,
+  // because image-edit.js must not reach into the app's private clipboard.
+  on('clipboard:set', (items) => {
+    if (Array.isArray(items) && items.length) { clipboardBuf = items; pasteCascade = 0; }
+  });
   on('pageRendered', (i) => { renderPageAnnotations(i); renderFormFields(i); });
   on('doc', () => updateStatus());
   on('aiStatus', () => renderAIIndicator());
@@ -6701,7 +6777,17 @@ function wireGlobal() {
     // Copy / paste run everywhere except inside a text field, which returned
     // above. Returning false leaves the keystroke to the browser, so a plain text
     // selection still copies when nothing is selected as an object.
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'c') { if (copySelectedAnnots()) e.preventDefault(); return; }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'c') {
+      if (state.tool === 'editImage') {
+        e.preventDefault();
+        void import('./image-edit.js').then(async (m) => {
+          if (!(await m.copySelectedImageObject())) copySelectedAnnots();
+        });
+        return;
+      }
+      if (copySelectedAnnots()) e.preventDefault();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'v') { if (pasteAnnots()) e.preventDefault(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); commandPalette(); return; }
     if ((e.ctrlKey || e.metaKey) && e.key === 'F1') { e.preventDefault(); toggleRibbon(); return; }
@@ -6780,6 +6866,32 @@ function wireGlobal() {
       renderSidebar();
       renderContext();
     }
+  });
+
+  /* The native Edit menu uses Electron's Copy / Cut / Paste roles, which fire
+   * clipboard events rather than keydown. Route them through the same object
+   * clipboard so an Edit-object selection behaves identically either way. */
+  const clipboardEditable = (t) => t && typeof t.matches === 'function'
+    && t.matches('input, textarea, select, [contenteditable]');
+  document.addEventListener('copy', (e) => {
+    if (clipboardEditable(e.target)) return;
+    if (state.tool === 'editImage') {
+      e.preventDefault();
+      void import('./image-edit.js').then(async (m) => {
+        if (!(await m.copySelectedImageObject())) copySelectedAnnots();
+      });
+      return;
+    }
+    if (copySelectedAnnots()) e.preventDefault();
+  });
+  document.addEventListener('cut', (e) => {
+    if (clipboardEditable(e.target)) return;
+    e.preventDefault();
+    void onMenuAction('edit:cut');
+  });
+  document.addEventListener('paste', (e) => {
+    if (clipboardEditable(e.target)) return;
+    if (pasteAnnots()) e.preventDefault();
   });
 
   // Release Space: end the temporary Hand pan. If no drag happened during the

@@ -1591,7 +1591,9 @@ export async function buildPdf(doc, opts = {}) {
   }
   const byPage = new Map();
   for (const a of doc.annots || []) {
-    if (contentBoxes.has(a.id)) continue;
+    // A proxy for a native image object has no PDF annotation of its own — the
+    // image lives in page content. Writing one would duplicate it on save.
+    if (contentBoxes.has(a.id) || a.fromNativeObject) continue;
     if (a.type === 'redact' && a.applied && !opts.flatten) {
       // Applied redactions become flat black boxes.
       const idx = indexMap ? indexMap.get(a.page) : a.page;

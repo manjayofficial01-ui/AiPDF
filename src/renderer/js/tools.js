@@ -381,6 +381,26 @@ function onPointerUp(e) {
       // plain click must not push an undo step — otherwise every pick-up
       // adds a no-op "transform annotation" to the history.
       pushHistory('transform annotation');
+      // A proxy's rect moved on screen; commit that translation to the real
+      // page-level image object so it is not just a box that moved.
+      const proxy = d.mode === 'move'
+        ? activeDoc()?.annots.find((x) => x.id === d.id && x.fromNativeObject)
+        : null;
+      if (proxy) {
+        const dx = proxy.rect[0] - d.orig.rect[0], dy = proxy.rect[1] - d.orig.rect[1];
+        void (async () => {
+          try {
+            const { commitNativeObjectEdit } = await import('./pages.js');
+            const { changedImageMatrix } = await import('./image-objects.mjs');
+            const r = await commitNativeObjectEdit(proxy.page, {
+              kind: 'image', name: proxy.nativeName, bounds: d.orig.rect.slice(),
+            }, { dx, dy });
+            if (r.ok && Array.isArray(proxy.nativeMatrix) && proxy.nativeMatrix.length === 6) {
+              proxy.nativeMatrix = changedImageMatrix(proxy.nativeMatrix, { dx, dy });
+            } else if (!r.ok) toast(r.error || 'The image could not be moved', 'err', 6000);
+          } catch (err) { toast(String(err?.message || err), 'err', 6000); }
+        })();
+      }
     }
     emit('selection');
   }

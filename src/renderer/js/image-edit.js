@@ -19,7 +19,7 @@
  *  one bitmap has one object in it; the picture inside that bitmap is not an
  *  object, and the tool says so instead of pretending otherwise.
  */
-import { state, settings, activeDoc, on } from './store.js';
+import { state, settings, activeDoc, on, emit } from './store.js';
 import { listNativeObjects, commitNativeObjectEdit, commitNativeAreaLayer } from './pages.js';
 import { toast } from './util.js';
 
@@ -741,6 +741,20 @@ async function refreshViewport() {
   if (!target || pageIndex < 0) return;
   try {
     vp = await viewportFor(pageIndex);
+    if (cropMode) {
+      // A toast or sidebar reflow must not disarm a crop the user just armed.
+      // Reposition the box and crop preview without rebuilding the UI.
+      const page = pageFor(pageIndex), canvas = page?.querySelector('canvas.pdf');
+      if (ui?.box && canvas) {
+        const r = boundsToCss(vp, canvas, dragBounds || target.bounds);
+        ui.box.style.left = r.left + 'px';
+        ui.box.style.top = r.top + 'px';
+        ui.box.style.width = r.width + 'px';
+        ui.box.style.height = r.height + 'px';
+        positionCrop();
+      }
+      return;
+    }
     drawSelection();
   } catch { /* page changed under us */ }
 }
@@ -865,6 +879,8 @@ function buildToolbar() {
   }
   opacity.addEventListener('change', () => apply({ opacity: Number(opacity.value) / 100 }));
   bar.appendChild(opacity);
+  button('Copy', 'Copy this object to the clipboard (Ctrl+C)', () => { void copySelectedImageObject(); });
+  button('Cut', 'Copy and remove this object (Ctrl+X)', () => { void cutSelectedImageObject(); });
   if (!isGroup) {
     button('Crop', 'Keep only a section of this image', startCrop);
     if (!isInline) button('Replace', 'Replace this image file', replaceImage);
@@ -1056,6 +1072,44 @@ async function extractAreaPng() {
   if (bytes.length > MAX_LAYER_PNG) throw new Error('The selected area is too large to lift into a layer — select a smaller area.');
   return bytes;
 }
+
+/**
+ * Copy the native image object, not a rendered picture. The clipboard item
+ * names the XObject and its placement; Paste appends a new `Do` invocation of
+ * that SAME image stream in the target page (and layer), keeping the object
+ * fully editable with this tool. The app owns the clipboard, so hand the item
+ * over on the shared event bus.
+ */
+export async function copySelectedImageObject() {
+  if (!active || !target || busy) return false;
+  const o = target.area ? (target.areaOf || target) : target;
+  if (o.kind !== 'image' || o.container?.length) {
+    toast('Only images drawn directly on the page can be copied as objects.', 'warn', 5000);
+    return false;
+  }
+  emit('clipboard:set', [{
+    kind: 'nativeImage',
+    name: o.name,
+    page: pageIndex,
+    bounds: visibleBoundsOf(pageIndex, o).slice(),
+    matrix: o.matrix.slice(),
+    resource: o.resource ? { ...o.resource } : null,
+  }]);
+  toast('Image object copied — Ctrl+V pastes it into the active layer', 'ok', 5000);
+  return true;
+}
+
+/** Cut = copy into the object clipboard, then delete the native placement. */
+export async function cutSelectedImageObject() {
+  if (!active || !target || busy) return false;
+  if (!(await copySelectedImageObject())) return false;
+  await apply({ delete: true });
+  toast('Image cut — Ctrl+V pastes it into the active layer', 'ok', 5000);
+  return true;
+}
+
+/** True while the Edit object tool holds a selection (for menu/key routing). */
+export function hasImageSelection() { return !!(active && target && !busy); }
 
 /** Put the selected pixels in their own real PDF layer: the area is filled
  *  white under the layer, the extract is embedded with transparency, and an

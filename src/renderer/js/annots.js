@@ -892,7 +892,9 @@ export function renderPageAnnotations(i) {
     // optional-content config.
     if (a.layer && !layerVisible(d, a.layer)) continue;
     const g = svgEl('g', { class: 'ann', 'data-id': a.id });
-    g.appendChild(annotNode(a, i, s));
+    // A native image object is painted by pdf.js in the page itself; its proxy
+    // only supplies hit-testing and handles, never a second copy of the ink.
+    if (!a.fromNativeObject) g.appendChild(annotNode(a, i, s));
     // Invisible fat stroke for easier hit-testing of thin geometry.
     const r = annotCssRect(a);
     g.appendChild(svgEl('rect', {

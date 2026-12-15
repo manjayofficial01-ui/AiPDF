@@ -3,7 +3,7 @@ import { loadPdfBytes, buildPages, relayout, applyLayoutToDom, scrollToPage, ren
 import { loadFileAnnotations, loadAttachments } from './annots.js';
 import { buildPdf, buildExtract, buildMerge } from './pdfwrite.js';
 import { loadDocLayers } from './layers.js';
-import { openNativeImagePage, applyNativeImageEdit, applyNativeAreaLayer, closeNativeImageSession } from './image-pdf-browser.mjs';
+import { openNativeImagePage, applyNativeImageEdit, applyNativeAreaLayer, applyNativePaste, closeNativeImageSession } from './image-pdf-browser.mjs';
 import { toast, el } from './util.js';
 import { showModal, formRow } from './dialog.js';
 import { loadFormFields, renderFormFields } from './forms.js';
@@ -21,6 +21,20 @@ function ensureOps(doc) {
  * place a structural change becomes user-visible, so it is also the natural
  * seam for undoing one. */
 export async function reloadDocFromBytes(doc, bytes, message = null) {
+  // Image annotations are written as /Stamp with an appearance stream; the
+  // importer cannot recover the PNG data URL from that. Carry it across the
+  // reload, matching page + rect, or a pasted image silently degrades into a
+  // text stamp the next time the user copies it.
+  const imageUrls = new Map();
+  for (const a of doc.annots || []) {
+    if (a?.image && (a.type === 'image' || a.type === 'stamp' || a.type === 'signature')) {
+      imageUrls.set(`${a.page}|${a.rect.map((n) => Math.round(n)).join(',')}`, a.image);
+    }
+  }
+  // Select-tool proxies for native image objects are model-only: they are not
+  // written to the file, so carry them over the reload (same object instances,
+  // so an in-flight drag keeps its reference).
+  const proxies = (doc.annots || []).filter((a) => a && a.fromNativeObject);
   const pdf = await loadPdfBytes(bytes.slice(0));
   try { doc.pdf.destroy(); } catch { /* ignore */ }
   doc.bytes = bytes;
@@ -46,6 +60,14 @@ export async function reloadDocFromBytes(doc, bytes, message = null) {
     doc.pageSizes[i] = { w: vp.width, h: vp.height };
   }
   await loadFileAnnotations();
+  if (imageUrls.size) {
+    for (const a of doc.annots || []) {
+      if (a?.type !== 'stamp' || !a.fromFile) continue;
+      const url = imageUrls.get(`${a.page}|${a.rect.map((n) => Math.round(n)).join(',')}`);
+      if (url) { a.type = 'image'; a.image = url; }
+    }
+  }
+  if (proxies.length) doc.annots.push(...proxies);
   await loadAttachments();
   await loadFormFields(doc);
   // Re-derive the layer model from the rebuilt bytes: file OCGs (with their
@@ -149,6 +171,30 @@ export async function commitNativeObjectEdit(pageIndex, target, change) {
       } finally { closeNativeImageSession(after); }
     }
     return { ok: true, object: next };
+  } catch (e) {
+    return { ok: false, error: String(e?.message || e) };
+  } finally {
+    closeNativeImageSession(session);
+  }
+}
+
+/** Paste an image copied with Edit object. The adapter reuses the original
+ *  image XObject in this same file, so the paste is a real editable object,
+ *  optionally wrapped in the named PDF layer. */
+export async function commitNativeImagePaste(pageIndex, source, options = {}) {
+  const doc = activeDoc();
+  if (!doc) return { ok: false, error: 'No document open' };
+  const before = doc.bytes;
+  let bytes, session;
+  try { bytes = await buildPdf(doc, {}); }
+  catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  try { session = await openNativeImagePage(bytes, pageIndex); }
+  catch (e) { return { ok: false, error: String(e?.message || e) }; }
+  try {
+    const result = await applyNativePaste(session, source, options);
+    await reloadDocFromBytes(doc, result.bytes, null);
+    pushStructUndo(before);
+    return { ok: true, name: result.name, object: result.object };
   } catch (e) {
     return { ok: false, error: String(e?.message || e) };
   } finally {

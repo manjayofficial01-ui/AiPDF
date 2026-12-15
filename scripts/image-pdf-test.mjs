@@ -244,4 +244,17 @@ await test('deleting a lifted layer removes its white backing and leaves the pag
   assert.equal(after.images.length,2);
   assert.deepEqual(after.images[0].bounds.map(Math.round),[20,30,120,80]);
 });
+await test('copy/paste reuses the original image XObject in a named layer',async()=>{
+  const s=await adapter.open(original,0),src=s.images[0];
+  const target=await adapter.open(original,0);
+  const pasted=await adapter.pasteNativeImage(target,{name:src.name,matrix:src.matrix},{dx:30,dy:20,layer:'Pasted'});
+  const after=await adapter.open(pasted.bytes,0);
+  assert.equal(after.images.length,3);
+  const placed=after.images.find(i=>i.name===pasted.name);
+  assert.ok(placed,'the paste is a native image placement');
+  assert.deepEqual(placed.bounds.map(Math.round),[50,50,150,100]);
+  assert.equal(placed.resource.ref,src.resource.ref,'the original image stream is reused, not re-encoded');
+  const doc=await PL.PDFDocument.load(pasted.bytes,{updateMetadata:false,preserveXFA:true});
+  assert.ok(doc.getOptionalContentGroups().some(g=>g.name==='Pasted'),'the paste is wrapped in the named PDF layer');
+});
 console.log(JSON.stringify({checks,failed:0,build:process.env.AIPDF_TEST_BROWSER_BUNDLE==='1'?'browser-esm':'node-commonjs',scope:'PDF-library save/reopen; no Electron UI or visual rendering'}));

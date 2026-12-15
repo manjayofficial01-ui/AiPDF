@@ -35,6 +35,19 @@ const fmt = n => String(Number(n.toFixed(6)));
 const AREA_IMAGE = /^AiArea(\d+)$/;
 const areaCoverTag = imageName => 'AiAreaCover' + String(imageName).slice('AiArea'.length);
 
+/** Reuse an existing OCG with this exact name, otherwise register a new one
+ *  (Area Direct Edit keeps its "Image area N" naming). */
+function ensureOCG(PL, doc, requestedBase) {
+  const name = String(requestedBase || '').trim();
+  if (name) {
+    try {
+      const found = doc.getOptionalContentGroups().find((g) => g.name === name);
+      if (found) return { ref: found.ref, name: found.name };
+    } catch { /* no optional-content config yet */ }
+  }
+  return addOCG(PL, doc, requestedBase, true);
+}
+
 /**
  * A layer lifted with Area Direct Edit → "New layer" is a transparent cut-out
  * painted over a white fill that hides the original pixels underneath. The
@@ -70,14 +83,14 @@ function areaCover(source, imageName, matrix, remove) {
  * in the default configuration. Existing layers are preserved; the new ref is
  * appended to `/OCGs`, `/D /ON` and `/D /Order`.
  */
-function addOCG(PL, doc, requestedBase) {
+function addOCG(PL, doc, requestedBase, exact = false) {
   const N = s => PL.PDFName.of(s);
   const base = String(requestedBase || 'Image area').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 110) || 'Image area';
   let used;
   try { used = new Set(doc.getOptionalContentGroups().map(g => g.name)); } catch { used = new Set(); }
   let n = 1;
   while (used.has(base + ' ' + n)) n++;
-  const name = base + ' ' + n;
+  const name = exact ? base : base + ' ' + n;
   const ocg = doc.context.obj({});
   ocg.set(N('Type'), N('OCG'));
   ocg.set(N('Name'), PL.PDFString.of(name));
@@ -494,5 +507,86 @@ export function createImagePdfAdapter(PL) {
     };
   }
 
-  return Object.freeze({ open, edit, placeAreaLayer, close: session => sessions.delete(session) });
+  /** Find a named image XObject anywhere in this document. Copy/paste never
+   *  leaves the file, so the pasted placement reuses the ORIGINAL image stream
+   *  and SMask — no re-render, no quality loss, no flattening. */
+  function findImageRef(PL, doc, name) {
+    for (const page of doc.getPages()) {
+      const xobjects = lookup(PL, doc, resourcesFor(PL, doc, page), 'XObject');
+      if (!(xobjects instanceof PL.PDFDict)) continue;
+      for (const key of xobjects.keys()) {
+        if (key.decodeText() !== name) continue;
+        const ref = xobjects.get(key), object = doc.context.lookup(ref);
+        const dict = object instanceof PL.PDFDict ? object : object?.dict;
+        if (lookup(PL, doc, dict, 'Subtype')?.toString() === '/Image') return ref;
+        return null;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Paste a copied native image placement: a new page-level `Do` invocation of
+   * the SAME image XObject, optionally wrapped in the named optional-content
+   * group. The object stays fully editable by the Edit object tool.
+   */
+  async function pasteNativeImage(session, source, options = {}) {
+    const stored = sessions.get(session);
+    if (!stored) throw new Error('Unknown or closed image session');
+    const name = String(source?.name || '');
+    // pdf-lib names embedded images "Image-1234567890" — hyphens are legal in
+    // PDF names, so only reject characters that could break a `Do` operand.
+    if (!name || name.length > 200 || /[\s/\[\]<>(){}%]/.test(name)) throw new Error('Copied image has no usable resource name');
+    const matrix = source.matrix;
+    if (!Array.isArray(matrix) || matrix.length !== 6 || matrix.some((n) => !Number.isFinite(n))) throw new Error('Copied image has no usable placement');
+    const dx = Number(options.dx ?? 0), dy = Number(options.dy ?? 0);
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) throw new Error('Invalid paste offset');
+
+    const doc = await load(Uint8Array.from(stored.bytes));
+    const ref = findImageRef(PL, doc, name);
+    if (!ref) throw new Error('The copied image is no longer in this document');
+    const page = doc.getPage(session.pageIndex);
+    const pageResources = copyDict(PL, doc, resourcesFor(PL, doc, page));
+    const pageXObjects = copyDict(PL, doc, lookup(PL, doc, pageResources, 'XObject'));
+    const imageName = uniqueName(PL, pageXObjects, 'AiPaste');
+    pageXObjects.set(PL.PDFName.of(imageName), ref);
+    pageResources.set(PL.PDFName.of('XObject'), pageXObjects);
+
+    let mcName = null;
+    if (options.layer) {
+      const layer = ensureOCG(PL, doc, options.layer);
+      const properties = copyDict(PL, doc, lookup(PL, doc, pageResources, 'Properties'));
+      mcName = uniqueName(PL, properties, 'AiPasteMC');
+      properties.set(PL.PDFName.of(mcName), layer.ref);
+      pageResources.set(PL.PDFName.of('Properties'), properties);
+    }
+    page.node.set(PL.PDFName.of('Resources'), pageResources);
+
+    const wanted = changedImageMatrix(matrix, { dx, dy });
+    const placement = [
+      'q',
+      wanted.map(fmt).join(' ') + ' cm',
+      ...(mcName ? ['/OC /' + mcName + ' BDC'] : []),
+      '/' + imageName + ' Do',
+      ...(mcName ? ['EMC'] : []),
+      'Q',
+    ].join('\n');
+    const before = await inspect(PL, doc, session.pageIndex);
+    const expectedPageSource = before.source + '\n' + placement;
+    page.node.set(PL.PDFName.of('Contents'), doc.context.register(doc.context.flateStream(encode(expectedPageSource))));
+
+    const bytes = await doc.save({ updateFieldAppearances: false, useObjectStreams: false });
+    if (bytes.length > FILE_LIMIT) throw new Error('Pasted PDF exceeds adapter file limit');
+    const verified = await load(bytes);
+    if (verified.getPageCount() !== session.pageCount) throw new Error('Paste failed structural verification');
+    const after = await inspect(PL, verified, session.pageIndex);
+    if (after.source !== expectedPageSource) throw new Error('Paste failed structural verification');
+    const pasted = after.objects.find((o) => o.kind === 'image' && o.name === imageName && !o.clipped && !o.singular);
+    if (!pasted || Math.abs(pasted.matrix[4] - wanted[4]) > 0.5 || Math.abs(pasted.matrix[5] - wanted[5]) > 0.5) {
+      throw new Error('Pasted image is not where it was placed');
+    }
+    return { bytes, name: imageName, object: objectView(pasted), layer: options.layer || null };
+  }
+
+  return Object.freeze({ open, edit, placeAreaLayer, pasteNativeImage, close: session => sessions.delete(session) });
 }

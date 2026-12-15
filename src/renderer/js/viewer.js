@@ -1013,7 +1013,7 @@ export function initRulers() {
   RD.unit = $('#rulerUnit');
 
   if (RD.toggle) {
-    RD.toggle.innerHTML = svgIcon('measure', 13, 1.8);
+    RD.toggle.innerHTML = svgIcon('measure', 14);
     RD.toggle.onclick = () => toggleRulers();
   }
   // Guide drags start on the ruler strips themselves (Photoshop behaviour:

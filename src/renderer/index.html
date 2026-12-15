@@ -10,10 +10,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https: data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
 <title>AiPDF Editor</title>
 <link rel="stylesheet" href="/css/app.css" />
-<link rel="stylesheet" href="/css/theme-professional.css" />
-<link rel="stylesheet" href="/css/theme-claude.css" />
-<!-- Premium design system. MUST be last: it overrides tokens from the themes
-     above without renaming any DOM id/class, so every CDP suite still works. -->
+<!-- Precision Slate design system: the single source of truth for every design
+     token (palette, nine skins, elevation, focus) plus the final component
+     layer. MUST be last. No DOM id/class is renamed, so every CDP suite works. -->
 <link rel="stylesheet" href="/css/premium.css" />
 </head>
 <body>
@@ -63,7 +62,7 @@
       <button class="qbtn" data-act="view:pages" title="Pages"></button>
       <button class="qbtn" data-act="view:comments" title="Comments"></button>
       <button class="qbtn" data-act="view:ai" title="AI Assistant"></button>
-      <button class="qbtn qcustom" id="btnQuickCustomize" title="Customize quick access" aria-label="Customize quick access"></button>
+      <button class="qbtn qcustom" id="btnQuickCustomize" title="Customise quick access" aria-label="Customise quick access"></button>
     </div>
     <div class="modes" id="modeTabs" role="tablist" aria-label="Editor modes"></div>
     <div class="mb-right">
@@ -78,7 +77,7 @@
       </div>
       <button class="icon-btn" id="btnFind" title="Find (Ctrl+F)"></button>
       <button class="icon-btn" id="btnPalette" title="Command palette (Ctrl+K)"></button>
-      <button class="icon-btn" id="btnRibbonToggle" title="Collapse the Ribbon (Ctrl+F1)"></button>
+      <button class="icon-btn" id="btnRibbonToggle" title="Collapse the ribbon (Ctrl+F1)"></button>
     </div>
   </div>
 
@@ -186,7 +185,7 @@
       <button type="button" data-tool="hand" title="Hand / pan — or hold Space to pan from any tool" aria-label="Hand tool"></button>
     </div>
     <span class="st-grow"></span>
-    <!-- Persistent local-first trust signal. Clicking opens the Trust Center,
+    <!-- Persistent local-first trust signal. Clicking opens the Trust Centre,
          which shows the real egress posture and the local audit ledger. -->
     <button type="button" class="st-local" id="stLocal" title="Document processing stays on this machine">
       <span id="stLocalIc" aria-hidden="true"></span><span>Local</span>

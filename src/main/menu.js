@@ -549,7 +549,7 @@ function buildMenu(send, opts = {}) {
         { label: 'Version Timeline…', click: () => send('assurance:timeline') },
         { label: 'New Checkpoint…', click: () => send('assurance:checkpoint') },
         { type: 'separator' },
-        { label: 'Trust Center — local egress && audit ledger', click: () => send('assurance:trust') },
+        { label: 'Trust Centre — local egress && audit ledger', click: () => send('assurance:trust') },
         { label: 'Assurance Panel', click: () => send('view:assurance') },
       ],
     },

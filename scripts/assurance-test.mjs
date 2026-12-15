@@ -213,7 +213,7 @@ try {
              active: (document.querySelector('#modeTabs .mode-tab.active') || {}).textContent };
   })()`);
   const expectLabels = ['Security Inspector', 'Accessibility Checker', 'Flatten & Sanitize',
-    'Apply safe a11y fixes', 'Version Timeline', 'New checkpoint', 'Trust Center',
+    'Apply safe a11y fixes', 'Version Timeline', 'New checkpoint', 'Trust Centre',
     'Assurance panel', 'Timeline panel'];
   const absent = expectLabels.filter((l) => !ribbon.titles.includes(l));
   check('Assurance ribbon renders every tool', absent.length === 0,
@@ -244,9 +244,9 @@ try {
 
   await cdp.ev(`document.getElementById('stLocal').click(); 'clicked'`);
   const t3 = await modalTitle(cdp);
-  check('Trust Center opens from the status-bar chip', /Trust Center/.test(t3 || ''), String(t3));
+  check('Trust Centre opens from the status-bar chip', /Trust Centre/.test(t3 || ''), String(t3));
   const trust = await cdp.ev(`document.querySelectorAll('.modal .trust-row').length`);
-  check('Trust Center shows the egress posture rows', trust >= 6, `${trust} rows`);
+  check('Trust Centre shows the egress posture rows', trust >= 6, `${trust} rows`);
   await closeModal(cdp);
 
   await cdp.ev(`window.aipdf.run('assurance:timeline'); 'started'`);

@@ -84,8 +84,21 @@ check('dark palettes darken solid-button fills for white text',
   /color-mix\(in srgb, var\(--th-a\) 55%, #000\)/.test(cssSrc));
 check('the gallery action is wired', cases.has('view:themeGallery') && appSrc.includes('Colour themes'));
 check('the status-bar picker is in the static shell', htmlSrc.includes('id="stTheme"') && htmlSrc.includes('id="stThemeDot"'));
-check('premium.css is still the last stylesheet',
-  htmlSrc.indexOf('/css/premium.css') > htmlSrc.indexOf('/css/theme-claude.css'));
+const cssLinks = [...htmlSrc.matchAll(/href="\/css\/([a-z-]+\.css)"/g)].map((m) => m[1]);
+check('premium.css is the last stylesheet and the legacy theme layers are gone',
+  cssLinks.length === 2 && cssLinks[0] === 'app.css' && cssLinks[1] === 'premium.css'
+  && !fs.existsSync(path.join(ROOT, 'src/renderer/css/theme-claude.css'))
+  && !fs.existsSync(path.join(ROOT, 'src/renderer/css/theme-professional.css')),
+  cssLinks.join(' -> '));
+const appCss = read('src/renderer/css/app.css');
+check('app.css carries no palette (premium.css is the single token source)',
+  !/--bg-app\s*:/.test(appCss) && !/--c-ivory-/.test(appCss) && /--space-7\s*:/.test(appCss));
+/* Palette literals are allowed only inside the token blocks (§1–§2); every
+   component rule from §3 onward must go through var(--…). */
+const compCss = cssSrc.slice(cssSrc.indexOf('── 3. Base'));
+check('every hue-skin component literal follows the palette accent (no raw indigo/teal)',
+  compCss.length > 1000
+  && !/rgba\(51,\s*88,\s*212/.test(compCss) && !/rgba\(15,\s*138,\s*131/.test(compCss));
 
 /* ── 3. Live: real Electron window ──────────────────────────────────────── */
 

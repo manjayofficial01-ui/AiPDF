@@ -39,11 +39,9 @@ const P = {
   sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v3M12 20v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M1 12h3M20 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1',
   x: 'M6 6l12 12M18 6L6 18',
   plus: 'M12 5v14M5 12h14',
-  minus: 'M5 12h14',
   check: 'M5 13l4 4L19 7',
   chevronUp: 'M6 15l6-6 6 6',
   chevronDown: 'M6 9l6 6 6-6',
-  chevronLeft: 'M15 6l-6 6 6 6',
   chevronRight: 'M9 6l6 6-6 6',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
@@ -84,13 +82,13 @@ const P = {
   polygon: 'M12 3l8 6-3 10H7L4 9z',
   polyline: 'M4 17l5-8 4 4 7-9M4 17h16',
   cloud: 'M7 18h10a4 4 0 0 0 .4-8A5.5 5.5 0 0 0 6.6 10 3.6 3.6 0 0 0 7 18z',
-  areaHighlight: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  // Area highlight: a marquee box with diagonal hatching — a region, not a grid.
+  areaHighlight: 'M4 5h16v14H4zM8.5 15l3.5-6M13 15l3.5-6',
   roundRect: 'M5 9V7a2 2 0 0 1 2-2h2M19 9V7a2 2 0 0 0-2-2h-2M5 15v2a2 2 0 0 0 2 2h2M19 15v2a2 2 0 0 1-2 2h-2',
   // Standard arrow cursor — the Select tool's default. Drawn pointed up-left
   // (the convention every OS uses).
   cursor: 'M5.5 3.2l11 6.4-4.4 1.1 1.4 5-2.5 .7-1.4-5-3.8 3z',
   caret: 'M5 20V4l7 7-7 7h14',
-  speaker: 'M4 9v6h4l5 4V5L8 9zM16 9.5a4 4 0 0 1 0 5M19 7a8 8 0 0 1 0 10',
   duplicate: 'M8 8h12v12H8zM4 16V4h12',
   reverse: 'M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4',
   replace: 'M4 7h11l-3-3M20 17H9l3 3M20 7v0M4 17v0',
@@ -98,9 +96,7 @@ const P = {
   flatten: 'M4 6h16v12H4zM4 12h16M8 9h8v6H8z',
   accessibility: 'M12 5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM7 8h10M12 8v5M12 13l-3 7M12 13l3 7',
   reset: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5',
-  import: 'M12 3v12M7 11l5 5 5-5M4 21h16',
   readAloud: 'M4 9v6h4l5 4V5L8 9zM16 9.5a4 4 0 0 1 0 5M19 7a8 8 0 0 1 0 10',
-  dupe2: 'M8 8h12v12H8zM4 16V4h12',
   hand: 'M7.5 11.5V5.4c0-.9.65-1.6 1.45-1.6s1.45.7 1.45 1.6V10m0-6.4c0-.9.65-1.6 1.45-1.6s1.45.7 1.45 1.6V10m0-5.6c0-.9.65-1.6 1.45-1.6s1.45.7 1.45 1.6v6.6m0-4.4c0-.9.65-1.6 1.45-1.6s1.45.7 1.45 1.6v6.9c0 4.4-2.75 7.4-6.7 7.4-3.15 0-4.5-1.5-6.3-4.9l-1.85-3.6c-.5-.95-.15-2.05.7-2.5.8-.45 1.8-.2 2.35.6l1.4 2V8',
 
   // Export formats. Every Convert target shared the generic `download` glyph, so
@@ -130,16 +126,16 @@ const P = {
   // Menu / overflow affordances used by the redesigned ribbon and the
   // quick-access customiser.
   menu: 'M4 7h16M4 12h16M4 17h16',
-  dots: 'M6 12h.01M12 12h.01M18 12h.01',
   pin: 'M9 3h6l-1 6 4 3v2H6v-2l4-3zM12 14v7',
-  // Keyboard — the shortcut reference panel in Settings.
-  keyboard: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M8 14h8',
 };
 
 const cache = new Map();
 
-export function svgIcon(name, size = 16, strokeWidth = 1.7) {
-  const key = name + '|' + size + '|' + strokeWidth;
+/* One stroke weight for the whole family. Sizing alone never changes it. */
+export const ICON_STROKE = 1.75;
+
+export function svgIcon(name, size = 16) {
+  const key = name + '|' + size;
   if (cache.has(key)) return cache.get(key);
   let d = P[name];
   if (d == null) {
@@ -147,7 +143,7 @@ export function svgIcon(name, size = 16, strokeWidth = 1.7) {
     console.warn(`[icons] svgIcon: unknown icon name "${name}" — falling back to "info". Add the glyph to the set in icons.js.`);
     d = P.info;
   }
-  const s = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+  const s = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${ICON_STROKE}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
   cache.set(key, s);
   return s;
 }

@@ -144,7 +144,7 @@ export function makePdfThumb(path, width = 128, extraClass = '') {
     class: `pdf-thumb ${extraClass}`.trim(),
     'aria-hidden': 'true',
   });
-  box.appendChild(el('span', { class: 'pdf-thumb-ph', html: svgIcon('file', 18) }));
+  box.appendChild(el('span', { class: 'pdf-thumb-ph', html: svgIcon('file', 20) }));
   getPdfThumbnail(path, width).then((src) => {
     if (!src || !box.isConnected) return;
     box.replaceChildren(el('img', { src, alt: '' }));

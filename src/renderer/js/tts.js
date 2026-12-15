@@ -432,7 +432,7 @@ function setBar(mode) {
   }
   if (barPage && entry) barPage.textContent = `p.${entry.page + 1}`;
   if (barPlayBtn) {
-    barPlayBtn.innerHTML = svgIcon(player.paused ? 'play' : 'pause', 16, 2);
+    barPlayBtn.innerHTML = svgIcon(player.paused ? 'play' : 'pause', 16);
     barPlayBtn.title = player.paused ? 'Resume' : 'Pause';
     barPlayBtn.classList.toggle('playing', !player.paused);
   }
@@ -442,14 +442,14 @@ function renderBar() {
   if (barEl && barEl.isConnected) return;
   barEl?.remove();
   barEl = el('div', { class: 'tts-bar' }, [
-    el('span', { class: 'tts-icon', html: svgIcon('readAloud', 15) }),
+    el('span', { class: 'tts-icon', html: svgIcon('readAloud', 16) }),
     barInfo = el('span', { class: 'tts-info', text: providerLabel(), title: 'Read aloud — active provider and voice' }),
     barPlayBtn = el('button', {
-      class: 'tts-btn primary', title: 'Pause', html: svgIcon('pause', 16, 2),
+      class: 'tts-btn primary', title: 'Pause', html: svgIcon('pause', 16),
       onclick: () => togglePauseReadAloud(),
     }),
     el('button', {
-      class: 'tts-btn', title: 'Stop reading', html: svgIcon('stop', 15, 2),
+      class: 'tts-btn', title: 'Stop reading', html: svgIcon('stop', 16),
       onclick: () => stopReadAloud(),
     }),
     (() => {
@@ -463,7 +463,7 @@ function renderBar() {
     barPage = el('span', { class: 'tts-page' }),
     barStatus = el('span', { class: 'tts-status' }),
     el('button', {
-      class: 'tts-btn ghost', title: 'Read aloud settings — provider, voice, speed', html: svgIcon('settings', 14, 1.9),
+      class: 'tts-btn ghost', title: 'Read aloud settings — provider, voice, speed', html: svgIcon('settings', 14),
       onclick: () => openTtsSettings(),
     }),
   ]);

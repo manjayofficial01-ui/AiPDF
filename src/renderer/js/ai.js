@@ -850,7 +850,7 @@ function renderEditOffer(node, question) {
   const wrap = el('div', { class: 'ai-followups ai-edit-offer' });
   wrap.appendChild(el('button', {
     class: 'ai-chip agent',
-    text: '✎ Do it — plan this edit',
+    text: 'Do it — plan this edit',
     title: 'Edit mode: the AI reads the document and proposes an edit plan you approve before anything changes.',
     onclick: () => { if (!state.ai.busy) { state.ai.mode = 'agent'; runAgentSafe(question); } },
   }));
@@ -1164,7 +1164,7 @@ export function renderAIDock() {
   });
   const agentModeBtn = el('button', {
     class: 'ai-mode-btn agent' + (mode === 'agent' ? ' on' : ''),
-    html: svgIcon('ai', 12, 1.6) + '<span>Edit</span>',
+    html: svgIcon('ai', 12) + '<span>Edit</span>',
     title: planFirst
       ? 'Edit mode: describe a change in plain language — the AI proposes an edit plan you approve before anything changes. (Ctrl+Alt+A)'
       : 'Edit (agent) mode: the AI reads, writes and edits the PDF directly via tools. Every edit is undoable. (Ctrl+Alt+A)',
@@ -1451,14 +1451,14 @@ function buildHeaderRows(host, list) {
     const value = el('input', { type: 'text', placeholder: 'Value', value: h.value || '', style: { flex: '1 1 42%', minWidth: '120px' } });
     const en = el('input', { type: 'checkbox', title: 'Send this header' });
     en.checked = h.enabled !== false;
-    const del = el('button', { class: 'icon-btn sm', title: 'Remove header', html: svgIcon('x', 13, 2) });
+    const del = el('button', { class: 'icon-btn sm', title: 'Remove header', html: svgIcon('x', 14) });
     name.oninput = () => { h.name = name.value; };
     value.oninput = () => { h.value = value.value; };
     en.onchange = () => { h.enabled = en.checked; };
     del.onclick = () => { list.splice(idx, 1); buildHeaderRows(host, list); };
     host.appendChild(el('div', { class: 'flex', style: { gap: '6px', marginBottom: '6px', alignItems: 'center' } }, [name, value, en, del]));
   });
-  const add = el('button', { class: 'mini-btn', text: '+ Add header' });
+  const add = el('button', { class: 'mini-btn', text: 'Add header' });
   add.onclick = () => { list.push({ name: '', value: '', enabled: true }); buildHeaderRows(host, list); };
   host.appendChild(add);
 }

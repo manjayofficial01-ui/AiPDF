@@ -918,7 +918,7 @@ export async function runAgent(goal) {
       box.className = 'cites';
       const undoBtn = document.createElement('button');
       undoBtn.className = 'cite';
-      undoBtn.textContent = `↩ Undo all (${commits.length} edits)`;
+      undoBtn.textContent = `Undo all (${commits.length} edits)`;
       undoBtn.onclick = () => {
         let n = 0;
         while (n < commits.length && undo()) n++;

@@ -270,14 +270,14 @@ async function drawTimeline(host, doc) {
       el('p', { text: `${rows.length} local version${rows.length === 1 ? '' : 's'} · stored on this device only · newest first` }),
     ]),
   ]);
-  const add = el('button', { class: 'primary', html: svgIcon('plus', 15) + '<span>New checkpoint</span>' });
+  const add = el('button', { class: 'primary', html: svgIcon('plus', 16) + '<span>New checkpoint</span>' });
   add.onclick = () => createCheckpoint();
   head.appendChild(add);
   host.appendChild(head);
 
   if (!rows.length) {
     host.appendChild(el('div', { class: 'tl-empty' }, [
-      el('div', { class: 'tl-empty-ic', html: svgIcon('clock', 24) }),
+      el('div', { class: 'tl-empty-ic', html: svgIcon('clock', 26) }),
       el('strong', { text: 'No versions yet' }),
       el('span', { text: 'A version is recorded automatically each time you Save, or you can create a named checkpoint now.' }),
     ]));
@@ -298,7 +298,7 @@ async function drawTimeline(host, doc) {
 /** Sidebar variant — used by the rail panel registry. */
 export function renderTimelinePanel(body, tools) {
   body.innerHTML = ''; tools.innerHTML = '';
-  const add = el('button', { class: 'mini-btn', text: '+ Checkpoint' });
+  const add = el('button', { class: 'mini-btn', text: 'New checkpoint' });
   add.onclick = () => createCheckpoint();
   tools.appendChild(add);
   const host = el('div', { class: 'tl compact' });

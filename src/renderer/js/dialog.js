@@ -135,7 +135,7 @@ export function showModal(opts) {
         class: 'icon-btn sm',
         type: 'button',
         'aria-label': 'Close dialog',
-        html: svgIcon('x', 15, 2),
+        html: svgIcon('x', 16),
       });
       x.onclick = () => finish(undefined);
       head.appendChild(x);
@@ -166,9 +166,9 @@ export function showModal(opts) {
     buttons.forEach((b) => {
       const btn = el('button', { class: `${b.kind === 'primary' ? 'primary' : 'ghost'}`, type: 'button', text: b.label });
       if (b.kind === 'danger') {
-        btn.style.background = 'var(--danger)';
-        btn.style.borderColor = 'var(--danger)';
-        btn.style.color = '#fff';
+        btn.style.background = 'var(--danger-solid)';
+        btn.style.borderColor = 'var(--danger-solid)';
+        btn.style.color = 'var(--accent-text)';
       }
       btn.onclick = () => {
         if (b.validate && b.validate(api) === false) return;

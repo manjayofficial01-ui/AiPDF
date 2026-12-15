@@ -121,8 +121,8 @@ export function openThemeGallery() {
     el('span', { class: 'th-mode-label', text: 'Brightness' }),
   ]);
   const darkNow = () => document.documentElement.dataset.theme === 'dark';
-  const lightBtn = el('button', { type: 'button', class: 'th-mode-btn', text: '☀  Light' });
-  const darkBtn = el('button', { type: 'button', class: 'th-mode-btn', text: '☾  Dark' });
+  const lightBtn = el('button', { type: 'button', class: 'th-mode-btn', html: svgIcon('sun', 14) + '<span>Light</span>' });
+  const darkBtn = el('button', { type: 'button', class: 'th-mode-btn', html: svgIcon('moon', 14) + '<span>Dark</span>' });
   const syncMode = () => {
     const dark = darkNow();
     lightBtn.classList.toggle('active', !dark);
@@ -202,7 +202,7 @@ export function toggleFocusMode(force, quiet = false) {
       exitChip = el('button', {
         class: 'focus-exit', type: 'button',
         title: 'Exit focus mode (Ctrl+Alt+F)',
-        html: svgIcon('x', 15) + '<span>Exit focus mode</span><kbd>Ctrl+Alt+F</kbd>',
+        html: svgIcon('x', 16) + '<span>Exit focus mode</span><kbd>Ctrl+Alt+F</kbd>',
       });
       exitChip.onclick = () => toggleFocusMode(false);
       document.body.appendChild(exitChip);
@@ -246,7 +246,7 @@ function enhanceEmptyWorkspace() {
   if (!card || card.querySelector('.ew-trust')) return;
   card.appendChild(el('div', { class: 'ew-trust' }, [
     ['shield', 'Local-first'], ['lock', 'No account'], ['clock', 'Version history'],
-  ].map(([icon, label]) => el('span', {}, [el('i', { html: svgIcon(icon, 13) }), el('span', { text: label })]))));
+  ].map(([icon, label]) => el('span', {}, [el('i', { html: svgIcon(icon, 14) }), el('span', { text: label })]))));
   card.appendChild(el('div', { class: 'ew-hints' }, [
     el('kbd', { text: 'Ctrl+K' }), el('span', { text: 'any command, instantly' }),
   ]));
@@ -402,8 +402,8 @@ export function initPremium() {
   const chip = $('#stLocal');
   if (chip) {
     const ic = $('#stLocalIc');
-    if (ic) ic.innerHTML = svgIcon('shield', 11);
-    chip.title = 'Document processing stays on this machine. Click for the Trust Center.';
+    if (ic) ic.innerHTML = svgIcon('shield', 12);
+    chip.title = 'Document processing stays on this machine. Click for the Trust Centre.';
     chip.onclick = () => import('./assurance.js').then((m) => m.openTrustCenter());
   }
 

@@ -103,7 +103,7 @@ for (let i = 0; i < 30; i++) {
   await sleep(200);
   const t = await ev(`(function(){
     var ms = [...document.querySelectorAll('.modal-head')];
-    return ms.some(function(h){ return (h.textContent || '').includes('Crop Pages'); });
+    return ms.some(function(h){ return (h.textContent || '').includes('Crop pages'); });
   })()`);
   if (t) { opened = true; break; }
 }

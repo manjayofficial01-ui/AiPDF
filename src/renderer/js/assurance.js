@@ -4,7 +4,7 @@
  * Wires the offline forensics engine into the editor:
  *   - Security Inspector    (Foxit "PDF Action Inspector" class of feature)
  *   - Accessibility Checker (PDF/UA + WCAG, Adobe Auto-Tag's offline cousin)
- *   - Trust Center          (verifiable local-first posture + audit ledger)
+ *   - Trust Centre         (verifiable local-first posture + audit ledger)
  *   - Assurance rail panel  (always-on risk score + one-click actions)
  *
  * Everything here runs on the local byte stream. Nothing is uploaded.
@@ -201,7 +201,7 @@ export async function openSecurityInspector() {
   box.appendChild(list);
 
   const actions = el('div', { class: 'asr-actions' });
-  const sanitize = el('button', { class: 'primary', html: svgIcon('shield', 15) + '<span>Flatten &amp; Sanitize</span>' });
+  const sanitize = el('button', { class: 'primary', html: svgIcon('shield', 16) + '<span>Flatten &amp; Sanitize</span>' });
   actions.appendChild(sanitize);
   const copy = el('button', { class: 'ghost', text: 'Copy report' });
   copy.onclick = async () => {
@@ -211,7 +211,7 @@ export async function openSecurityInspector() {
     catch { toast('Clipboard unavailable', 'warn'); }
   };
   actions.appendChild(copy);
-  const exp = el('button', { class: 'ghost', text: 'Export JSON' });
+  const exp = el('button', { class: 'ghost', text: 'Export JSON…' });
   exp.onclick = () => downloadJson(`${report.name.replace(/\.pdf$/i, '')}-assurance.json`, report);
   actions.appendChild(exp);
   box.appendChild(actions);
@@ -305,8 +305,8 @@ export async function openAccessibilityChecker() {
   box.appendChild(list);
 
   const actions = el('div', { class: 'asr-actions' });
-  const fix = el('button', { class: 'primary', html: svgIcon('accessibility', 15) + '<span>Apply safe fixes</span>' });
-  const exp = el('button', { class: 'ghost', text: 'Export JSON' });
+  const fix = el('button', { class: 'primary', html: svgIcon('accessibility', 16) + '<span>Apply safe fixes</span>' });
+  const exp = el('button', { class: 'ghost', text: 'Export JSON…' });
   exp.onclick = () => downloadJson(`${report.name.replace(/\.pdf$/i, '')}-accessibility.json`, report.accessibility);
   actions.append(fix, exp);
   const note = el('p', { class: 'asr-note',
@@ -352,7 +352,7 @@ export async function applyAccessibilityFixes() {
   }
 }
 
-/* ── Trust Center ───────────────────────────────────────────────────────── */
+/* ── Trust Centre ───────────────────────────────────────────────────────── */
 
 function posture() {
   const p = (settings.ai && settings.ai.provider) || 'openai';
@@ -417,7 +417,7 @@ export async function openTrustCenter() {
   // Ledger actions live in the FOOTER, not after the scrollable ledger. A
   // long audit log otherwise pushes them below the fold. `validate` returning
   // false performs the action without closing the dialog.
-  await showModal({ title: 'Trust Center — local-first & auditable', width: 'wide',
+  await showModal({ title: 'Trust Centre — local-first & auditable', width: 'wide',
     body: (b) => { b.appendChild(box); },
     buttons: [
       { label: 'Copy ledger', kind: 'ghost', validate: () => { copyLedger(); return false; } },
@@ -462,7 +462,7 @@ export function renderAssurancePanel(body, tools) {
       ['shield', 'Security Inspector', `${s.summary.critical + s.summary.high} high-risk findings`, () => openSecurityInspector()],
       ['accessibility', 'Accessibility Checker', `${a.summary.fail} failures · grade ${a.grade}`, () => openAccessibilityChecker()],
       ['clock', 'Version Timeline', 'Snapshots & restore', () => import('./timeline.js').then((m) => m.openTimeline())],
-      ['lock', 'Trust Center', 'Egress posture & audit ledger', () => openTrustCenter()],
+      ['lock', 'Trust Centre', 'Egress posture & audit ledger', () => openTrustCenter()],
       ['compress', 'Flatten & Sanitize', 'Remove hidden revisions', () => flattenAndSanitize()],
     ];
     cached.appendChild(el('div', { class: 'asr-panel-links' }, items.map(([icon, label, sub, fn]) => {

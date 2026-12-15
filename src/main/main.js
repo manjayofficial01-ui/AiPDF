@@ -34,12 +34,12 @@ const TITLEBAR_OVERLAY_HEIGHT = 36;
 const CAPTION_BUTTON_WIDTH = 46;
 const CAPTION_BUTTONS = 3;
 
-// Atelier surfaces. These must match --bg-app in the active theme layer
-// (src/renderer/css/theme-claude.css) or the window flashes the wrong colour
-// between creation and first paint.
+// Precision Slate surfaces. These must match --bg-app and --text-1 in
+// src/renderer/css/premium.css (light :root and the dark block) or the window
+// flashes the wrong colour between creation and first paint.
 const ATELIER = {
-  light: { bg: '#f3eddf', symbol: '#3a332b' },
-  dark: { bg: '#15120e', symbol: '#ece6dc' },
+  light: { bg: '#e9edf4', symbol: '#111827' },
+  dark: { bg: '#0f141d', symbol: '#eef3fb' },
 };
 
 /** Resolve dark/light from the *saved* preference, falling back to the OS. Using
@@ -829,7 +829,7 @@ ipcMain.handle('win:setTheme', (_e, mode) => {
     try {
       win.setTitleBarOverlay({
         color: '#00000000',
-        symbolColor: dark ? '#ece6dc' : '#3a332b',
+        symbolColor: dark ? ATELIER.dark.symbol : ATELIER.light.symbol,
         height: TITLEBAR_OVERLAY_HEIGHT,
       });
     } catch { /* overlay not available on this window */ }

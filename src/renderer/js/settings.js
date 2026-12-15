@@ -277,7 +277,7 @@ function buildPresets(W) {
         class: 'icon-btn sm',
         type: 'button',
         'aria-label': `Remove colour ${hex}`,
-        html: svgIcon('x', 12, 2),
+        html: svgIcon('x', 12),
       });
       rm.onclick = () => {
         const list = Array.isArray(settings.colorPresets) ? settings.colorPresets : [];
@@ -599,7 +599,7 @@ export async function openSettingsDialog(hooks = {}) {
 
   SECTIONS.forEach((section) => {
     const btn = el('button', { class: 'settings-nav-btn', type: 'button' }, [
-      el('span', { class: 'settings-nav-ico', html: svgIcon(section.icon, 15) }),
+      el('span', { class: 'settings-nav-ico', html: svgIcon(section.icon, 16) }),
       el('span', { class: 'settings-nav-label', text: section.label }),
     ]);
     btn.dataset.section = section.id;

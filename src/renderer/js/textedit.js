@@ -855,7 +855,7 @@ function emptyNotice(pageIndex, source) {
   box.appendChild(el('p', { text: recognised
     ? 'OCR ran but recognised no words here. Try another language, or a higher scan resolution.'
     : 'It looks like a scan or an image. Recognise it first, then every word becomes editable.' }));
-  const btn = el('button', { type: 'button', class: 'mini-btn primary', text: 'Recognize Text…' });
+  const btn = el('button', { type: 'button', class: 'mini-btn primary', text: 'Recognise Text…' });
   btn.onclick = (e) => { e.stopPropagation(); void recognizePageForEditing(pageIndex); };
   const row = el('div', { class: 'editable-empty-row' }, [btn]);
   box.appendChild(row);

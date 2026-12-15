@@ -46,7 +46,7 @@ function typeChip(type) {
     class: 'sr-chip',
     text: meta ? meta.label.replace(/s$/, '') : 'Sensitive',
   });
-  chip.style.background = (meta && meta.color) || '#525252';
+  chip.style.background = (meta && meta.color) || 'var(--neutral-solid)';
   return chip;
 }
 

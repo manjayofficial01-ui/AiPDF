@@ -225,7 +225,7 @@ async function renderBookmarks() {
     for (const item of items) {
       const row = el('div', { class: 'bm' });
       row.appendChild(el('span', { class: 'bm-arrow', html: item.items && item.items.length ? svgIcon('chevronRight', 12) : '' }));
-      row.appendChild(el('span', { class: 'bmi', html: svgIcon('bookmark', 13) }));
+      row.appendChild(el('span', { class: 'bmi', html: svgIcon('bookmark', 14) }));
       row.appendChild(el('span', { class: 'bmt', text: item.title || '(untitled)' }));
       const pageSpan = el('span', { class: 'bmp', text: '' });
       row.appendChild(pageSpan);
@@ -292,7 +292,7 @@ async function renderAttachments() {
     }
     list.forEach((att, i) => {
       const row = el('div', { class: 'cmt', dataset: { i: String(i) } }, [
-        el('div', { class: 'cmt-ic', style: { background: 'var(--accent, #4a7)' }, text: 'A' }),
+        el('div', { class: 'cmt-ic', style: { background: 'var(--accent)' }, text: 'A' }),
         el('div', { class: 'cmt-main' }, [
           el('div', { class: 'cmt-top' }, [
             el('span', { class: 'cmt-author', text: att.filename }),
@@ -400,7 +400,7 @@ function renderSignatures() {
   }
   for (const r of rows) {
     const row = el('div', { class: 'cmt' }, [
-      el('div', { class: 'cmt-ic', style: { background: 'var(--accent, #4a7)' }, text: 'S' }),
+      el('div', { class: 'cmt-ic', style: { background: 'var(--accent)' }, text: 'S' }),
       el('div', { class: 'cmt-main' }, [
         el('div', { class: 'cmt-top' }, [
           el('span', { class: 'cmt-author', text: r.title }),
@@ -436,7 +436,7 @@ async function renderLayers() {
   if (!doc.layers) await loadDocLayers(doc);
   if (activeDoc() !== doc) return;
 
-  const newBtn = el('button', { class: 'mini-btn', text: '+ New layer' });
+  const newBtn = el('button', { class: 'mini-btn', text: 'New layer' });
   newBtn.onclick = async () => {
     const name = await promptDialog('Layer name', uniqueLayerName(doc, `Layer ${(doc.layers || []).length + 1}`), { title: 'New layer' });
     if (name == null) return;
@@ -490,7 +490,7 @@ async function renderLayers() {
       };
       const name = el('span', { class: 'layer-name', text: l.name, title: 'Click to make active — new annotations and text go on this layer' });
       name.onclick = () => { setActiveLayer(doc, l.name); draw(); };
-      const ren = el('button', { class: 'layer-btn', title: 'Rename layer', html: svgIcon('editText', 13) });
+      const ren = el('button', { class: 'layer-btn', title: 'Rename layer', html: svgIcon('editText', 14) });
       ren.onclick = async (e) => {
         e.stopPropagation();
         const nm = await promptDialog('Layer name', l.name, { title: 'Rename layer' });
@@ -500,7 +500,7 @@ async function renderLayers() {
         toast(`Layer renamed to "${out}" — content on it moved with it.`, 'ok', 5000);
         renderLayers();
       };
-      const del = el('button', { class: 'layer-btn', title: 'Delete layer', html: svgIcon('trash', 13) });
+      const del = el('button', { class: 'layer-btn', title: 'Delete layer', html: svgIcon('trash', 14) });
       del.onclick = async (e) => {
         e.stopPropagation();
         const ok = await confirmDialog(`Delete layer "${l.name}"?\n\nContent on it stays on the page and becomes un-layered (always visible).`);

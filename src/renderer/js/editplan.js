@@ -1193,7 +1193,7 @@ function renderPlanCard(host, plan, onDecision, doc) {
     const meta = el('div', { class: 'plan-meta' });
     const title = el('div', { class: 'plan-op-title' });
     if (op.page != null) {
-      const jump = el('button', { class: 'plan-goto', type: 'button', title: `Go to page ${op.page + 1}` }, [svgIcon('chevron-right', 12)]);
+      const jump = el('button', { class: 'plan-goto', type: 'button', title: `Go to page ${op.page + 1}` }, [svgIcon('chevronRight', 12)]);
       jump.onclick = () => import('./viewer.js').then((V) => V.scrollToPage(op.page));
       title.append(document.createTextNode(`${n + 1}. ${op.label} — p.${op.page + 1} `), jump);
     } else if (op.pages) {

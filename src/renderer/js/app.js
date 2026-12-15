@@ -1043,7 +1043,7 @@ function buildChrome() {
   $('#btnChromeToggle').onclick = () => toggleChrome();
   const qc = $('#btnQuickCustomize');
   if (qc) {
-    qc.innerHTML = svgIcon('pin', 15);
+    qc.innerHTML = svgIcon('pin', 16);
     qc.onclick = () => openQuickAccessCustomizer();
   }
   applyChromeVisibility();
@@ -1071,7 +1071,7 @@ function buildChrome() {
     ['ai', 'AI assistant', 'ai'],
   ];
   railItems.forEach(([panel, title, icon]) => {
-    const b = el('button', { class: 'rail-btn', dataset: { panel }, title, html: svgIcon(icon, 18) });
+    const b = el('button', { class: 'rail-btn', dataset: { panel }, title, html: svgIcon(icon, 20) });
     b.onclick = () => {
       if (panel === 'ai') { openAIDock(); return; }
       setSidebar(panel);
@@ -1376,7 +1376,7 @@ function ribbonGroupsForMode() {
         { icon: 'plus', label: 'New checkpoint', act: () => onMenuAction('assurance:checkpoint') },
       ] },
       { title: 'Verify', items: [
-        { icon: 'lock', label: 'Trust Center', act: () => onMenuAction('assurance:trust') },
+        { icon: 'lock', label: 'Trust Centre', act: () => onMenuAction('assurance:trust') },
         { icon: 'shield', label: 'Assurance panel', act: () => onMenuAction('view:assurance') },
         { icon: 'clock', label: 'Timeline panel', act: () => onMenuAction('view:timeline') },
       ] },
@@ -1448,7 +1448,7 @@ function ribbonGroupsForMode() {
         { icon: 'plus', label: 'Insert blank', act: () => insertBlankAt((activeDoc()?.currentPage ?? 0) + 1) },
         { icon: 'upload', label: 'From PDF…', act: () => insertFromPdfAt((activeDoc()?.currentPage ?? 0) + 1) },
         { icon: 'scissors', label: 'Extract…', act: () => extractPages([activeDoc()?.currentPage ?? 0]) },
-        { icon: 'dupe2', label: 'Duplicate', act: () => duplicatePages([activeDoc()?.currentPage ?? 0]) },
+        { icon: 'duplicate', label: 'Duplicate', act: () => duplicatePages([activeDoc()?.currentPage ?? 0]) },
         { icon: 'replace', label: 'Replace…', act: () => replacePageAt(activeDoc()?.currentPage ?? 0) },
         { icon: 'trash', label: 'Delete', act: () => deletePages([activeDoc()?.currentPage ?? 0]) },
       ] },
@@ -1644,7 +1644,7 @@ function renderRibbon() {
         title: item.label,
         'aria-label': item.label,
         'aria-keyshortcuts': key || null,
-        html: svgIcon(item.icon, large ? 20 : 17),
+        html: svgIcon(item.icon, large ? 20 : 16),
       });
       if (key) b.setAttribute('data-tip', `${item.label}  ·  ${key}`);
       if (item.kind === 'tool') b.dataset.tool = item.value;
@@ -1781,14 +1781,14 @@ async function openQuickAccessCustomizer() {
       };
       row.appendChild(el('label', { class: 'qa-check' }, [
         cb,
-        el('span', { class: 'qa-ico', html: svgIcon(icon, 15) }),
+        el('span', { class: 'qa-ico', html: svgIcon(icon, 16) }),
         el('span', { class: 'qa-label', text: label }),
         TOOL_KEYS[id] ? el('span', { class: 'qa-key', text: TOOL_KEYS[id] }) : null,
       ]));
       if (on) {
         const up = el('button', {
           class: 'qa-move', type: 'button', title: 'Move up',
-          'aria-label': `Move ${label} up`, html: svgIcon('chevronUp', 13),
+          'aria-label': `Move ${label} up`, html: svgIcon('chevronUp', 14),
         });
         up.onclick = () => {
           const i = order.indexOf(id);
@@ -1796,7 +1796,7 @@ async function openQuickAccessCustomizer() {
         };
         const down = el('button', {
           class: 'qa-move', type: 'button', title: 'Move down',
-          'aria-label': `Move ${label} down`, html: svgIcon('chevronDown', 13),
+          'aria-label': `Move ${label} down`, html: svgIcon('chevronDown', 14),
         });
         down.onclick = () => {
           const i = order.indexOf(id);
@@ -1820,7 +1820,7 @@ async function openQuickAccessCustomizer() {
   ]);
 
   const ok = await showModal({
-    title: 'Customize quick access',
+    title: 'Customise quick access',
     body,
     buttons: [
       { label: 'Cancel', value: false, kind: 'ghost' },
@@ -2240,8 +2240,8 @@ export async function buildDocBytes(doc, opts = {}) {
         })),
         buttons: [
           { label: 'Cancel', value: null, kind: 'ghost' },
-          { label: 'Save Unprotected', value: 'strip', kind: 'ghost' },
-          { label: 'Keep Password', value: 'keep', kind: 'primary', default: true },
+          { label: 'Save unprotected', value: 'strip', kind: 'ghost' },
+          { label: 'Keep password', value: 'keep', kind: 'primary', default: true },
         ],
       });
       if (!choice) throw new Error('Save cancelled.');
@@ -2609,7 +2609,7 @@ function openComparePanel(cmp, nameA, nameB, aTexts, bTexts) {
           [el('span', { text: `Page ${p.index + 1}` }),
             el('button', {
               class: 'cmp-goto', title: 'Go to this page', onclick: () => jumpToPage(p.index),
-            }, [svgIcon('chevron-right')])]));
+            }, [svgIcon('chevronRight')])]));
         const cols = el('div', { class: 'cmp-cols' });
         const mkCol = (cls, lines, sign) => {
           const c = el('div', { class: `cmp-col ${cls}` });
@@ -3040,9 +3040,9 @@ async function pageNumbersDialog() {
       const fmt = el('select', {}, PAGE_NUMBER_FORMATS.map((f) => el('option', { value: f.id, text: f.label })));
       fmt.value = formatId;
       const p = el('select', {}, [
-        el('option', { value: 'footer-center', text: 'Footer · centered' }),
+        el('option', { value: 'footer-center', text: 'Footer · centred' }),
         el('option', { value: 'footer-right', text: 'Footer · right' }),
-        el('option', { value: 'header-center', text: 'Header · centered' }),
+        el('option', { value: 'header-center', text: 'Header · centred' }),
         el('option', { value: 'header-right', text: 'Header · right' }),
       ]);
       p.value = pos;
@@ -3800,7 +3800,7 @@ async function auditBeforeWrite(doc, bytes, warnings = drainExportWarnings()) {
       for (const r of rows) {
         list.appendChild(el('li', {
           text: r.text,
-          style: { color: r.kind === 'missing' ? 'var(--danger, #b91c1c)' : 'inherit', marginBottom: '6px' },
+          style: { color: r.kind === 'missing' ? 'var(--danger)' : 'inherit', marginBottom: '6px' },
         }));
       }
       b.appendChild(list);
@@ -4177,7 +4177,7 @@ function systemFaces() {
  * Give a font <select> favourites + local fonts.
  *
  * Groups, in order: the three standard families, anything registered
- * (document-extracted or uploaded), ★ Favourites (saved in settings — no
+ * (document-extracted or uploaded), Favourites (saved in settings — no
  * scan needed), and Local fonts — LAZY: a single "Show all fonts…" item
  * until the user clicks it, so no machine-wide font scan happens at boot or
  * panel-open and pages keep loading fast.
@@ -4191,16 +4191,16 @@ function systemFaces() {
 function attachLocalFonts(sel, apply, prevOnChange) {
   const STD = ['Helvetica', 'Times', 'Courier'];
 
-  /* ★ Favourites — names saved in settings; instant, no index needed. */
+  /* Favourites — names saved in settings; instant, no index needed. */
   const fillFavourites = () => {
-    const old = sel.querySelector('optgroup[label="★ Favourites"]');
+    const old = sel.querySelector('optgroup[label="Favourites"]');
     if (old) old.remove();
     const favs = settings.favoriteFonts || [];
     if (!favs.length) return;
-    const favGroup = el('optgroup', { label: '★ Favourites' });
+    const favGroup = el('optgroup', { label: 'Favourites' });
     for (const name of favs) {
       if ([...sel.options].some((o) => o.value === name)) continue;
-      favGroup.appendChild(el('option', { value: 'fav:' + name, text: '★ ' + name, 'data-fav-name': name }));
+      favGroup.appendChild(el('option', { value: 'fav:' + name, text: name, 'data-fav-name': name }));
     }
     if (favGroup.children.length) sel.appendChild(favGroup);
   };
@@ -4232,7 +4232,7 @@ function attachLocalFonts(sel, apply, prevOnChange) {
         if (present.has(family)) continue;
         grp.appendChild(el('option', {
           value: 'sys:' + family,
-          text: (favs.has(family) ? '★ ' : '') + (face.style ? `${family} (${face.style})` : family),
+          text: face.style ? `${family} (${face.style})` : family,
           'data-sys-family': family,
         }));
       }
@@ -4270,13 +4270,13 @@ function attachLocalFonts(sel, apply, prevOnChange) {
   };
 }
 
-/** A ★ toggle for the font currently chosen in a picker — favourites are
- *  saved in settings and surface in the ★ Favourites group of every picker. */
+/** A star toggle for the font currently chosen in a picker — favourites are
+ *  saved in settings and surface in the Favourites group of every picker. */
 function fontStarButton(getFamily) {
   const btn = el('button', { type: 'button', class: 'icon-btn sm', title: 'Add to favourites' });
   const paint = () => {
     const on = (settings.favoriteFonts || []).includes(getFamily());
-    btn.innerHTML = svgIcon('star', 13, 1.8);
+    btn.innerHTML = svgIcon('star', 14);
     btn.classList.toggle('on', on);
     if (on) btn.style.color = 'var(--accent)'; else btn.style.color = '';
     btn.title = on ? 'Remove from favourites' : 'Add to favourites';
@@ -4293,7 +4293,7 @@ function fontStarButton(getFamily) {
     else settings.favoriteFonts.push(fam);
     saveSettings();
     paint();
-    toast(at >= 0 ? 'Removed from favourites' : `★ ${fam} — added to favourites`, 'ok', 2000);
+    toast(at >= 0 ? 'Removed from favourites' : `${fam} — added to favourites`, 'ok', 2000);
   };
   paint();
   return btn;
@@ -4801,7 +4801,7 @@ function geometryGroup(a) {
 }
 
 /**
- * "Recognize Text" — the OCR half of the Direct Editor panel.
+ * "Recognise Text" — the OCR half of the Direct Editor panel.
  *
  * Acrobat puts this in the same place: Edit PDF cannot do anything with a
  * scan until the page has been read, so the panel says what the page contains
@@ -4820,7 +4820,7 @@ function directOcrGroup() {
   lang.value = settings.ocrLang || 'eng+nep';
   lang.onchange = () => { settings.ocrLang = lang.value; saveSettings(); };
 
-  const btn = el('button', { class: 'mini-btn primary', text: 'Recognize Text' });
+  const btn = el('button', { class: 'mini-btn primary', text: 'Recognise Text' });
   btn.onclick = async () => {
     btn.disabled = true;
     const was = btn.textContent;
@@ -4879,7 +4879,7 @@ function setContextScope(icon, name, sub) {
     el('div', { class: 'ctx-scope-name', text: name }),
   ]);
   if (sub) text.appendChild(el('div', { class: 'ctx-scope-sub', text: sub }));
-  host.appendChild(el('div', { class: 'ctx-scope-icon', html: svgIcon(icon || 'info', 15) }));
+  host.appendChild(el('div', { class: 'ctx-scope-icon', html: svgIcon(icon || 'info', 16) }));
   host.appendChild(text);
 }
 
@@ -4907,7 +4907,7 @@ function foldPropSections(host) {
     title.setAttribute('role', 'button');
     title.setAttribute('tabindex', '0');
     title.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-    title.appendChild(el('span', { class: 'caret', html: svgIcon('chevronUp', 13) }));
+    title.appendChild(el('span', { class: 'caret', html: svgIcon('chevronUp', 14) }));
     const toggle = () => {
       const now = g.classList.toggle('collapsed');
       title.setAttribute('aria-expanded', now ? 'false' : 'true');
@@ -5235,9 +5235,9 @@ function updateStatus() {
   const sec = $('#stSecurity');
   const scannedCount = doc && doc.scanned ? doc.scanned.size : 0;
   const bits = [];
-  if (doc && doc.passwordProtected) bits.push(`${svgIcon('lock', 11)} Encrypted`);
-  if (doc && doc.signatureCount) bits.push(`${svgIcon('signature', 11)} Signed — saving over it invalidates`);
-  if (scannedCount) bits.push(`${svgIcon('scan', 11)} ${scannedCount} scanned`);
+  if (doc && doc.passwordProtected) bits.push(`${svgIcon('lock', 12)} Encrypted`);
+  if (doc && doc.signatureCount) bits.push(`${svgIcon('signature', 12)} Signed — saving over it invalidates`);
+  if (scannedCount) bits.push(`${svgIcon('scan', 12)} ${scannedCount} scanned`);
   sec.innerHTML = bits.join(' · ');
   // Undo/Redo had no disabled state at all, so they looked live with no history.
   // Structural (page) undo lives in a separate stack, so the buttons must
@@ -5451,7 +5451,7 @@ export const COMMANDS = [
   ['Assurance', 'Apply safe accessibility fixes', 'accessibility', 'assurance:a11yFix'],
   ['Assurance', 'Version Timeline', 'clock', 'assurance:timeline'],
   ['Assurance', 'New checkpoint', 'plus', 'assurance:checkpoint'],
-  ['Assurance', 'Trust Center', 'lock', 'assurance:trust'],
+  ['Assurance', 'Trust Centre', 'lock', 'assurance:trust'],
   ['Assurance', 'Open Assurance panel', 'shield', 'view:assurance'],
   ['Assurance', 'Open Version Timeline panel', 'clock', 'view:timeline'],
   ['AI', 'My AI Skills…', 'sparkle', 'ai:skills'],
@@ -5532,7 +5532,7 @@ function commandPalette() {
   let idx = 0, items = [];
 
   const rowFor = (c, isRecent) => {
-    const row = el('div', { class: `pitem${isRecent ? ' recent' : ''}`, html: svgIcon(c.icon, 15) });
+    const row = el('div', { class: `pitem${isRecent ? ' recent' : ''}`, html: svgIcon(c.icon, 16) });
     row.appendChild(el('span', { class: 'plt', text: c.label }));
     if (c.key) row.appendChild(el('span', { class: 'plk', text: c.key }));
     row.onclick = () => { close(); onMenuAction(c.action); };
@@ -5710,7 +5710,7 @@ async function cropRectDialog(doc, i) {
     const stage = el('div', {
       style: {
         position: 'relative', width: PW + 'px', height: PH + 'px',
-        margin: '0 auto', background: '#fff', border: '1px solid var(--border)',
+        margin: '0 auto', background: 'var(--page-bg)', border: '1px solid var(--border)',
         borderRadius: '4px', overflow: 'hidden', touchAction: 'none', cursor: 'crosshair',
       },
     });
@@ -5743,7 +5743,7 @@ async function cropRectDialog(doc, i) {
     const box = el('div', {
       style: {
         position: 'absolute', display: 'none', border: '1px solid var(--accent)',
-        boxShadow: '0 0 0 9999px rgba(0,0,0,.42)', pointerEvents: 'none',
+        boxShadow: '0 0 0 9999px var(--scrim)', pointerEvents: 'none',
       },
     });
     stage.appendChild(box);
@@ -5766,7 +5766,7 @@ async function cropRectDialog(doc, i) {
     stage.addEventListener('pointercancel', stop);
 
     showModal({
-      title: 'Crop Pages',
+      title: 'Crop pages',
       width: 'narrow',
       body: (b) => {
         b.appendChild(el('div', { class: 'hint', text: `Page ${i + 1} — ${fmtSize(dims.w, dims.h)}. Drag a box over the area to keep.` }));
@@ -5890,30 +5890,30 @@ function initContextMenus() {
     if (!Number.isFinite(i) || i < 0 || i >= doc.numPages) return;
     e.preventDefault();
     contextMenu(e.clientX, e.clientY, [
-      { label: 'Rotate Clockwise', icon: 'rotate', onSelect: () => rotatePages([i], 90) },
-      { label: 'Rotate Counter-clockwise', icon: 'rotate', onSelect: () => rotatePages([i], -90) },
+      { label: 'Rotate clockwise', icon: 'rotate', onSelect: () => rotatePages([i], 90) },
+      { label: 'Rotate counter-clockwise', icon: 'rotate', onSelect: () => rotatePages([i], -90) },
       { separator: true },
-      { label: 'Extract Page…', icon: 'upload', onSelect: () => extractPages([i]) },
-      { label: 'Insert Blank Page After', icon: 'plus', onSelect: () => insertBlankAt(i + 1) },
-      { label: 'Insert From PDF After…', icon: 'file', onSelect: () => insertFromPdfAt(i + 1) },
+      { label: 'Extract page…', icon: 'upload', onSelect: () => extractPages([i]) },
+      { label: 'Insert blank page after', icon: 'plus', onSelect: () => insertBlankAt(i + 1) },
+      { label: 'Insert from PDF after…', icon: 'file', onSelect: () => insertFromPdfAt(i + 1) },
       {
-        label: 'Delete Page…',
+        label: 'Delete page…',
         icon: 'trash',
         danger: true,
         onSelect: async () => {
           const ok = await confirmDialog(`Delete page ${i + 1} of ${doc.numPages}?`, {
-            title: 'Delete Page', okLabel: 'Delete', danger: true,
+            title: 'Delete page', okLabel: 'Delete', danger: true,
             detail: 'Undo (Ctrl+Z) still works until you save the file.',
           });
           if (ok) await deletePages([i]);
         },
       },
       { separator: true },
-      { label: 'Fit Page', icon: 'fit', onSelect: () => V.setZoom('fitPage') },
-      { label: 'Fit Width', icon: 'fit', onSelect: () => V.setZoom('fitWidth') },
-      { label: 'Actual Size', icon: 'zoomIn', onSelect: () => V.setZoom('custom', 1) },
+      { label: 'Fit page', icon: 'fit', onSelect: () => V.setZoom('fitPage') },
+      { label: 'Fit width', icon: 'fit', onSelect: () => V.setZoom('fitWidth') },
+      { label: 'Actual size', icon: 'zoomIn', onSelect: () => V.setZoom('custom', 1) },
       { separator: true },
-      { label: 'Document Properties…', icon: 'info', onSelect: () => documentProperties() },
+      { label: 'Document properties…', icon: 'info', onSelect: () => documentProperties() },
     ]);
   });
 }
@@ -6270,13 +6270,13 @@ export async function onMenuAction(action, payload) {
       if (!doc) break;
       const at = (doc.currentPage ?? 0) + 1;
       const choice = await showModal({
-        title: 'Insert Pages',
+        title: 'Insert pages',
         width: 'narrow',
         body: (b) => b.appendChild(el('div', { class: 'hint', text: `Insert at position ${at}. Add a blank page, or take pages from another PDF.` })),
         buttons: [
           { label: 'Cancel', value: null, kind: 'ghost' },
           { label: 'From PDF…', value: 'pdf', kind: 'ghost' },
-          { label: 'Blank Page', value: 'blank', kind: 'primary', default: true },
+          { label: 'Blank page', value: 'blank', kind: 'primary', default: true },
         ],
       });
       if (choice === 'blank') await insertBlankAt(at);
@@ -6289,7 +6289,7 @@ export async function onMenuAction(action, payload) {
       if (!doc) break;
       const i = doc.currentPage ?? 0;
       const ok = await confirmDialog(`Delete page ${i + 1} of ${doc.numPages}?`, {
-        title: 'Delete Page',
+        title: 'Delete page',
         okLabel: 'Delete',
         danger: true,
         detail: 'Undo (Ctrl+Z) still works until you save the file.',

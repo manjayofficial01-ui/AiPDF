@@ -160,7 +160,7 @@ export function toast(message, kind = 'info', ms = 3200) {
     class: 'icon-btn sm',
     type: 'button',
     'aria-label': 'Dismiss notification',
-    html: svgIcon('x', 13, 2),
+    html: svgIcon('x', 14),
   });
   close.onclick = () => t.remove();
   t.appendChild(close);

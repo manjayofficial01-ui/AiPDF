@@ -2,7 +2,7 @@ AiPDF Editor
 ============
 
 Product        : AiPDF Editor
-Version        : 2.31.3
+Version        : 2.32.0
 Author         : Manjay Dongol
 Publisher      : Manjay Dongol
 Website        : https://github.com/manjayofficial01-ui/AiPDF

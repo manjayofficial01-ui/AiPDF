@@ -44,7 +44,7 @@ export async function verifyRedactions(bytes, proof) {
   if (!proof || !proof.length) {
     return { checked: 0, leaks: [], unverifiable: [], ok: true };
   }
-  const pdf = await pdfjs.getDocument({ data: bytes.slice(0), useSystemFonts: false }).promise;
+  const pdf = await pdfjs.getDocument({ data: bytes.slice(0), useSystemFonts: false, isEvalSupported: false, enableScripting: false }).promise;
   const pages = new Map();
   try {
     const needed = [...new Set(proof.map((p) => p.page))];

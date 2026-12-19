@@ -28,6 +28,12 @@ const SDK_URL = 'data:text/javascript,' + encodeURIComponent(`
       llm: {
         complete: async (request) => globalThis.__annaAdapterTestComplete(request),
       },
+      storage: {
+        get: async (args) => globalThis.__annaAdapterStorageGet(args),
+        set: async (args) => globalThis.__annaAdapterStorageSet(args),
+      },
+      onThemeChange: (cb) => { globalThis.__annaAdapterThemeCb = cb; },
+      onLocaleChange: (cb) => { globalThis.__annaAdapterLocaleCb = cb; },
     }),
   };
 `);
@@ -44,6 +50,11 @@ registerHooks({
       return { url: SDK_URL, shortCircuit: true };
     }
     if (VENDOR[specifier]) return { url: pathToFileURL(VENDOR[specifier]).href, shortCircuit: true };
+    // The shim is imported as a data: URL, so its relative imports of sibling
+    // renderer modules (anna-host.js, dialog.js) need resolving to real files.
+    if (specifier.startsWith('./') && String(context.parentURL || '').startsWith('data:text/javascript')) {
+      return { url: pathToFileURL(path.join(RENDERER, specifier.slice(2))).href, shortCircuit: true };
+    }
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
@@ -58,7 +69,10 @@ registerHooks({
   },
 });
 
-globalThis.window = {};
+globalThis.window = new EventTarget();
+globalThis.CustomEvent = class CustomEvent extends Event {
+  constructor(type, init = {}) { super(type); this.detail = init.detail; }
+};
 globalThis.location = { search: '?wid=anna-adapter-test' };
 globalThis.document = {
   readyState: 'complete',
@@ -70,9 +84,31 @@ globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: 
 globalThis.__annaAdapterTestComplete = async () => {
   throw new Error('No scripted Anna host reply was configured.');
 };
+// APS storage double (AC-012): tests preload a durable snapshot, inspect every
+// call, and can flip `__annaAdapterStorageFail` to simulate an outage.
+globalThis.__annaAdapterStorageCalls = [];
+globalThis.__annaAdapterStorageData = { 'aipdf.store.v1': { settings: { theme: 'dark' }, recents: [] } };
+globalThis.__annaAdapterStorageFail = false;
+globalThis.__annaAdapterStorageGet = async (args) => {
+  globalThis.__annaAdapterStorageCalls.push({ op: 'get', args });
+  if (globalThis.__annaAdapterStorageFail) throw new Error('APS unavailable');
+  return { value: globalThis.__annaAdapterStorageData[args.key] ?? null };
+};
+globalThis.__annaAdapterStorageSet = async (args) => {
+  globalThis.__annaAdapterStorageCalls.push({ op: 'set', args });
+  if (globalThis.__annaAdapterStorageFail) throw new Error('APS unavailable');
+  globalThis.__annaAdapterStorageData[args.key] = args.value;
+  return { ok: true };
+};
 globalThis.fetch = async () => { throw new Error('Unexpected network request in Anna adapter test.'); };
 
+const hostEvents = [];
+globalThis.window.addEventListener('aipdf:host-theme', (ev) => hostEvents.push(['theme', ev.detail?.theme]));
+globalThis.window.addEventListener('aipdf:host-locale', (ev) => hostEvents.push(['locale', ev.detail?.lang]));
+globalThis.window.addEventListener('aipdf:storage', (ev) => hostEvents.push(['storage', ev.detail?.status]));
+
 await import(SHIM_URL);
+const annaHost = await import(pathToFileURL(path.join(RENDERER, 'anna-host.js')).href);
 const editplan = await import(pathToFileURL(path.join(RENDERER, 'editplan.js')).href);
 const ai = await import(pathToFileURL(path.join(RENDERER, 'ai.js')).href);
 const { visionRequest } = ai;
@@ -579,6 +615,168 @@ await t('looksLikeEditRequest separates edit requests from plain questions', () 
   assert.equal(ai.looksLikeEditRequest('What does the termination clause say?'), false);
   assert.equal(ai.looksLikeEditRequest('Summarise the key points'), false);
   assert.equal(ai.looksLikeEditRequest('Who are the parties to this agreement?'), false);
+});
+
+/* ── Anna platform compliance (AC-009 … AC-016) ─────────────────────────── */
+
+await t('Anna Energy estimates are bounded and carry the mandated label', () => {
+  assert.equal(annaHost.estimateEnergy('chat'), 1);
+  assert.equal(annaHost.estimateEnergy('plan'), 2);
+  assert.equal(annaHost.estimateEnergy('vision', { images: 2 }), 4);
+  assert.equal(annaHost.estimateEnergy('convert', { pages: 3 }), 9);
+  assert.equal(annaHost.estimateEnergy('smartRedact', { pages: 7 }), 6);
+  assert.equal(annaHost.energyLabel(3), 'Estimated cost: 3 Energy');
+  assert.equal(annaHost.needsEnergyConfirm(20), false);
+  assert.equal(annaHost.needsEnergyConfirm(21), true);
+  assert.equal(annaHost.capAnnaTokens(99999), 8192);
+  assert.equal(annaHost.capAnnaTokens(220), 220);
+  assert.equal(annaHost.kindFromPurpose('Planning an edit to the document'), 'plan');
+  assert.match(annaHost.annaT('zh', 'energyLabel', { n: 2 }), /2 Energy/);
+  assert.equal(annaHost.normalizeAnnaLang('zh-CN'), 'zh');
+  assert.equal(annaHost.normalizeAnnaLang('en-GB'), 'en');
+});
+
+await t('Anna host request keeps thinking off and clamps maxTokens', async () => {
+  let seen = null;
+  globalThis.__annaAdapterTestComplete = async (request) => {
+    seen = request;
+    return { role: 'assistant', content: { type: 'text', text: 'ok' }, stopReason: 'endTurn' };
+  };
+  const res = await window.api.aiChat({
+    url: 'anna://host', raw: true,
+    body: { messages: [{ role: 'user', content: 'hi' }], max_tokens: 50000, temperature: 0.2 },
+  });
+  assert.equal(res.ok, true);
+  assert.equal(seen.thinking, false);
+  assert.equal(seen.maxTokens, 8192);
+  assert.equal(seen.temperature, 0.2);
+});
+
+await t('Anna quota failure is final: one host call, zero retries', async () => {
+  let calls = 0;
+  globalThis.__annaAdapterTestComplete = async () => {
+    calls++;
+    const err = new Error('quota exhausted');
+    err.code = 'APP_QUOTA_EXCEEDED';
+    throw err;
+  };
+  const res = await window.api.aiChat({ url: 'anna://host', body: { messages: [{ role: 'user', content: 'hi' }] } });
+  assert.equal(res.ok, false);
+  assert.equal(calls, 1);
+  assert.match(res.error, /Anna quota exceeded/i);
+});
+
+await t('Anna system-role rejection folds the system turn once and succeeds', async () => {
+  const seen = [];
+  globalThis.__annaAdapterTestComplete = async (request) => {
+    seen.push(request);
+    if (request.messages.some((m) => m.role === 'system')) {
+      const err = new Error('Invalid role: system is not supported');
+      throw err;
+    }
+    return { role: 'assistant', content: { type: 'text', text: 'merged ok' }, stopReason: 'endTurn' };
+  };
+  const res = await window.api.aiChat({
+    url: 'anna://host',
+    body: { messages: [{ role: 'system', content: 'be terse' }, { role: 'user', content: 'hi' }] },
+  });
+  assert.equal(res.ok, true);
+  assert.equal(res.text, 'merged ok');
+  assert.equal(seen.length, 2);
+  assert.equal(seen[1].messages.some((m) => m.role === 'system'), false);
+  assert.match(seen[1].messages[0].content.text, /be terse/);
+});
+
+await t('Anna provider errors retry at most once', async () => {
+  let calls = 0;
+  globalThis.__annaAdapterTestComplete = async () => {
+    calls++;
+    const err = new Error('upstream failed');
+    err.code = 'APP_PROVIDER_ERROR';
+    throw err;
+  };
+  const res = await window.api.aiChat({ url: 'anna://host', body: { messages: [{ role: 'user', content: 'hi' }] } });
+  assert.equal(res.ok, false);
+  assert.equal(calls, 2);
+});
+
+await t('Anna host timeout is final and explained (no retry storm)', async () => {
+  let calls = 0;
+  window.AIPDF_ANNA_TIMEOUT_MS = 60;
+  globalThis.__annaAdapterTestComplete = () => { calls++; return new Promise(() => {}); };
+  try {
+    const res = await window.api.aiChat({ url: 'anna://host', body: { messages: [{ role: 'user', content: 'hi' }] } });
+    assert.equal(res.ok, false);
+    assert.equal(calls, 1);
+    assert.match(res.error, /did not answer in time/i);
+  } finally {
+    delete window.AIPDF_ANNA_TIMEOUT_MS;
+  }
+});
+
+await t('Anna APS store hydrates durable state with scope app', async () => {
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(window.api.storageStatus(), { status: 'durable', backend: 'aps' });
+  const getCall = globalThis.__annaAdapterStorageCalls.find((c) => c.op === 'get');
+  assert.ok(getCall, 'APS get was called');
+  assert.equal(getCall.args.key, 'aipdf.store.v1');
+  assert.equal(getCall.args.scope, 'app');
+  const restored = await window.api.storeGet('settings', null);
+  assert.equal(restored?.theme, 'dark');
+});
+
+await t('Anna storeSet flushes to APS and reports pending → durable', async () => {
+  globalThis.__annaAdapterStorageCalls.length = 0;
+  await window.api.storeSet('aiSkills', [{ id: 's1', name: 'Test skill' }]);
+  assert.equal(window.api.storageStatus().status, 'pending');
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  const setCall = globalThis.__annaAdapterStorageCalls.find((c) => c.op === 'set');
+  assert.ok(setCall, 'APS set was called');
+  assert.equal(setCall.args.scope, 'app');
+  assert.equal(setCall.args.key, 'aipdf.store.v1');
+  assert.deepEqual(setCall.args.value.aiSkills, [{ id: 's1', name: 'Test skill' }]);
+  assert.equal(window.api.storageStatus().status, 'durable');
+  assert.ok(hostEvents.some((e) => e[0] === 'storage' && e[1] === 'pending'));
+  assert.deepEqual(hostEvents.at(-1), ['storage', 'durable']);
+});
+
+await t('Anna APS outage degrades to session-only storage without throwing', async () => {
+  globalThis.__annaAdapterStorageFail = true;
+  try {
+    await window.api.storeSet('theme', 'dark');
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    assert.deepEqual(window.api.storageStatus(), { status: 'session', backend: 'aps' });
+    assert.deepEqual(hostEvents.at(-1), ['storage', 'session']);
+  } finally {
+    globalThis.__annaAdapterStorageFail = false;
+  }
+});
+
+await t('Anna host theme and locale callbacks reach the app as events', () => {
+  assert.equal(typeof globalThis.__annaAdapterThemeCb, 'function');
+  assert.equal(typeof globalThis.__annaAdapterLocaleCb, 'function');
+  globalThis.__annaAdapterThemeCb({ theme: 'dark' });
+  assert.deepEqual(hostEvents.at(-1), ['theme', 'dark']);
+  globalThis.__annaAdapterLocaleCb({ lang: 'zh-CN' });
+  assert.equal(window.AIPDF_LANG, 'zh-CN');
+  assert.deepEqual(hostEvents.at(-1), ['locale', 'zh-CN']);
+});
+
+await t('Anna messageBox never calls native window.confirm', async () => {
+  let nativeCalls = 0;
+  window.confirm = () => { nativeCalls++; return true; };
+  window.alert = () => { nativeCalls++; };
+  const warn = console.warn;
+  console.warn = () => {}; // the Node DOM stub has no createElement; the modal falls back cleanly
+  try {
+    const picked = await window.api.messageBox({ title: 'Confirm', message: 'Proceed?', buttons: ['OK', 'Cancel'] });
+    assert.equal(typeof picked, 'number');
+    assert.equal(nativeCalls, 0);
+  } finally {
+    console.warn = warn;
+    delete window.confirm;
+    delete window.alert;
+  }
 });
 
 console.log(problems

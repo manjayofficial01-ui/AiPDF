@@ -180,10 +180,10 @@ async function pageText(page) {
 export async function buildVisualComparison(beforeBytes, afterBytes, { doc = null, scale = 1, onProgress = null } = {}) {
   if (!beforeBytes?.length || !afterBytes?.length) throw new Error('Both original and candidate PDF bytes are required.');
   const pdfjs = await getPdfjs();
-  const beforePdf = await pdfjs.getDocument({ data: beforeBytes.slice(0), useSystemFonts: false }).promise;
+  const beforePdf = await pdfjs.getDocument({ data: beforeBytes.slice(0), useSystemFonts: false, isEvalSupported: false, enableScripting: false }).promise;
   let afterPdf = null;
   try {
-    afterPdf = await pdfjs.getDocument({ data: afterBytes.slice(0), useSystemFonts: false }).promise;
+    afterPdf = await pdfjs.getDocument({ data: afterBytes.slice(0), useSystemFonts: false, isEvalSupported: false, enableScripting: false }).promise;
     const pageCount = Math.max(beforePdf.numPages, afterPdf.numPages);
     const pages = [];
     let changed = 0, unexplained = 0, visualChanged = 0, textChanged = 0;

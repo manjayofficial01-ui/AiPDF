@@ -291,7 +291,7 @@ const planned = await evJson(`(function(){
     uncertain: !!document.querySelector('.plan-unc'),
     applyLabel: (document.querySelector('.plan-actions .primary') || {}).textContent || '',
     runDone: !!window.__ep.done, runError: window.__ep.error,
-    runMessage: (function(){ var n = document.querySelector('.msg.ai:last-child'); return n ? n.textContent.replace(/\\s+/g, ' ').slice(-1600) : ''; })(),
+    runMessage: (function(){ var n = document.querySelector('.aip-msg.ai:last-child'); return n ? n.textContent.replace(/\\s+/g, ' ').slice(-1600) : ''; })(),
   });
 })()`);
 check('a plan card is rendered for approval', planned && planned.card, JSON.stringify(planned));
@@ -418,7 +418,7 @@ async function beginNumberPlan(goal, operations, corruption = '') {
     var app = await import('/js/app.js');
     var st = await import('/js/store.js');
     var d = st.activeDoc();
-    var priorNodes = document.querySelectorAll('.msg.ai');
+    var priorNodes = document.querySelectorAll('.aip-msg.ai');
     var priorNode = priorNodes[priorNodes.length - 1];
     window.__epNumber = {
       done: false, result: null, error: null, beforeNodeId: priorNode ? priorNode.dataset.id : '',
@@ -473,7 +473,7 @@ async function beginNumberPlan(goal, operations, corruption = '') {
 
   let waited = 0;
   while (waited < 30000 && !(await ev(`window.__epNumber.done || (function(){
-    var nodes = document.querySelectorAll('.msg.ai');
+    var nodes = document.querySelectorAll('.aip-msg.ai');
     var node = nodes[nodes.length - 1];
     return node && node.dataset.id !== window.__epNumber.beforeNodeId && !!node.querySelector('.plan-actions');
   })()`))) {
@@ -487,10 +487,10 @@ async function inspectNumberPlan() {
   return evJson(`(async function(){
     var run = window.__epNumber;
     var st = await import('/js/store.js');
-    var nodes = document.querySelectorAll('.msg.ai');
+    var nodes = document.querySelectorAll('.aip-msg.ai');
     var node = nodes[nodes.length - 1];
     var card = node ? node.querySelector('.plan-actions') : null;
-    var host = card ? card.closest('.msg') : node;
+    var host = card ? card.closest('.aip-msg') : node;
     var rows = host ? Array.prototype.slice.call(host.querySelectorAll('.plan-op')) : [];
     run.cardReady = !!card;
     return JSON.stringify({
@@ -519,7 +519,7 @@ async function approveNumberPlan() {
   const clicked = await ev(`(function(){
     var run = window.__epNumber;
     if (!run.cardReady) return 0;
-    var nodes = document.querySelectorAll('.msg.ai');
+    var nodes = document.querySelectorAll('.aip-msg.ai');
     var card = nodes[nodes.length - 1].querySelector('.plan-actions');
     card.querySelector('.primary').click();
     return 1;
@@ -655,7 +655,7 @@ const rerunEffects = await evJson(`(function(){
   return import('/js/store.js').then(function (mod) {
     if (window.__epNumberRepeatDirtyOff) window.__epNumberRepeatDirtyOff();
     var d = window.__epNumber.doc;
-    var nodes = document.querySelectorAll('.msg.ai');
+    var nodes = document.querySelectorAll('.aip-msg.ai');
     var node = nodes[nodes.length - 1];
     var refs = window.__epNumberRepeatRefs;
     return JSON.stringify({
@@ -703,7 +703,7 @@ const mixedNumberEffects = await evJson(`(function(){
   return import('/js/store.js').then(function (mod) {
     if (window.__epNumberMixedDirtyOff) window.__epNumberMixedDirtyOff();
     var d = window.__epNumberNoopMixed.doc;
-    var nodes = document.querySelectorAll('.msg.ai');
+    var nodes = document.querySelectorAll('.aip-msg.ai');
     var node = nodes[nodes.length - 1];
     var refs = window.__epNumberMixedRefs;
     return JSON.stringify({
@@ -848,7 +848,7 @@ async function beginPlanIn(slot, goal, operations, candidateMode = '') {
     var app = await import('/js/app.js');
     var st = await import('/js/store.js');
     var d = st.activeDoc();
-    var priorNodes = document.querySelectorAll('.msg.ai');
+    var priorNodes = document.querySelectorAll('.aip-msg.ai');
     var priorNode = priorNodes[priorNodes.length - 1];
     window[${JSON.stringify(slot)}] = {
       done: false, result: null, error: null, doc: d, pdf: d.pdf, bytes: d.bytes,
@@ -946,13 +946,13 @@ async function beginPlanIn(slot, goal, operations, candidateMode = '') {
   while (waited < 30000 && !(await ev(`(function(){
     var run = window[${JSON.stringify(slot)}];
     if (run.done) return true;
-    var nodes = document.querySelectorAll('.msg.ai');
+    var nodes = document.querySelectorAll('.aip-msg.ai');
     var node = nodes[nodes.length - 1];
     return !!(node && node.dataset.id !== run.beforeNodeId && node.querySelector('.plan-actions'));
   })()`))) { await sleep(100); waited += 100; }
   return evJson(`(function(){
     var run = window[${JSON.stringify(slot)}];
-    var nodes = document.querySelectorAll('.msg.ai');
+    var nodes = document.querySelectorAll('.aip-msg.ai');
     var node = nodes[nodes.length - 1];
     var card = node ? node.querySelector('.plan-actions') : null;
     var rows = node ? Array.prototype.slice.call(node.querySelectorAll('.plan-op')) : [];
@@ -981,7 +981,7 @@ async function approvePlanIn(slot, allowNull = false) {
   const clicked = await ev(`(function(){
     var run = window[${JSON.stringify(slot)}];
     if (!run.cardReady) return 0;
-    var nodes = document.querySelectorAll('.msg.ai');
+    var nodes = document.querySelectorAll('.aip-msg.ai');
     nodes[nodes.length - 1].querySelector('.plan-actions .primary').click();
     return 1;
   })()`);
@@ -990,7 +990,7 @@ async function approvePlanIn(slot, allowNull = false) {
   while (waited < 120000 && !(await ev(`window[${JSON.stringify(slot)}].done`))) { await sleep(100); waited += 100; }
   const result = await evJson(`JSON.stringify(window[${JSON.stringify(slot)}].result)`);
   if (!result && !allowNull) {
-    const last = await ev(`(function(){ var nodes = document.querySelectorAll('.msg.ai'); var n = nodes[nodes.length - 1]; return n ? n.textContent.replace(/\\s+/g, ' ').slice(-400) : ''; })()`);
+    const last = await ev(`(function(){ var nodes = document.querySelectorAll('.aip-msg.ai'); var n = nodes[nodes.length - 1]; return n ? n.textContent.replace(/\\s+/g, ' ').slice(-400) : ''; })()`);
     console.log(`      (no result for ${slot}; last AI message: ${last})`);
   }
   return result;
@@ -1000,7 +1000,7 @@ async function cancelPlanIn(slot) {
   const clicked = await ev(`(function(){
     var run = window[${JSON.stringify(slot)}];
     if (!run.cardReady) return 0;
-    var nodes = document.querySelectorAll('.msg.ai');
+    var nodes = document.querySelectorAll('.aip-msg.ai');
     var cancel = nodes[nodes.length - 1].querySelector('.plan-actions .mini-btn:not(.primary)');
     if (!cancel) return 0;
     cancel.click();
@@ -1334,16 +1334,16 @@ const dock = await evJson(`(async function(){
   st.state.ai.messages = [];            // the empty-state copy only renders on an empty dock
   st.state.ai.mode = 'chat';
   ai.openAIDock();
-  var sw = document.querySelector('.ai-input .ai-mode');
-  var buttons = sw ? Array.prototype.slice.call(sw.querySelectorAll('.ai-mode-btn')).map(function (b) { return b.textContent.trim(); }) : [];
-  var askChips = Array.prototype.slice.call(document.querySelectorAll('.ai-actions .ai-chip')).map(function (b) { return b.textContent.trim(); });
+  var sw = document.querySelector('.aip-mode');
+  var buttons = sw ? Array.prototype.slice.call(sw.querySelectorAll('.aip-mode-btn')).map(function (b) { return b.textContent.trim(); }) : [];
+  var askChips = Array.prototype.slice.call(document.querySelectorAll('.aip-quick .aip-chip')).map(function (b) { return b.textContent.trim(); });
   st.state.ai.mode = 'agent';
   ai.renderAIDock();
-  var editChips = Array.prototype.slice.call(document.querySelectorAll('.ai-actions .ai-chip')).map(function (b) { return b.textContent.trim(); });
-  var placeholder = (document.querySelector('.ai-input textarea') || {}).placeholder || '';
-  var empty = (document.querySelector('.ai-msgs .empty-state') || {}).textContent || '';
-  var sendLabel = (document.querySelector('.ai-input .mini-btn.primary') || {}).textContent || '';
-  var askEmpty = (function(){ st.state.ai.mode = 'chat'; ai.renderAIDock(); var t = (document.querySelector('.ai-msgs .empty-state') || {}).textContent || ''; return t; })();
+  var editChips = Array.prototype.slice.call(document.querySelectorAll('.aip-quick .aip-chip')).map(function (b) { return b.textContent.trim(); });
+  var placeholder = (document.querySelector('.aip-composer') || {}).placeholder || '';
+  var empty = (document.querySelector('.aip-welcome') || {}).textContent || '';
+  var sendLabel = (document.querySelector('.aip-send') || {}).textContent || '';
+  var askEmpty = (function(){ st.state.ai.mode = 'chat'; ai.renderAIDock(); var t = (document.querySelector('.aip-welcome') || {}).textContent || ''; return t; })();
   st.state.ai.mode = saved;
   st.state.ai.messages = savedMessages;
   ai.renderAIDock();
@@ -1435,7 +1435,7 @@ const dirtyOnlyState = await evJson(`(function(){
     run.revisionBeforeDirty = run.doc.revision;
     mod.emit('dirty', run.doc);
     off();
-    var nodes = document.querySelectorAll('.msg.ai');
+    var nodes = document.querySelectorAll('.aip-msg.ai');
     var node = nodes[nodes.length - 1];
     var actions = node ? node.querySelector('.plan-actions') : null;
     return JSON.stringify({
@@ -1616,7 +1616,7 @@ const noopAfter = await evJson(`(function(){
     if (window.__epNoopDirtyOff) window.__epNoopDirtyOff();
     var d = window.__epColorFresh.doc;
     var edit = d.textEdits.find(function (e) { return e.page === 0 && e.text === ${JSON.stringify(TITLE)}; });
-    var nodes = document.querySelectorAll('.msg.ai');
+    var nodes = document.querySelectorAll('.aip-msg.ai');
     var node = nodes[nodes.length - 1];
     return JSON.stringify({ edits: d.textEdits.length, id: edit ? edit.id : '', history: d.history.length,
       dirty: !!d.dirty, plans: (d.editPlans || []).length, dirtyEvents: window.__epNoopDirtyEvents,
@@ -1651,7 +1651,7 @@ const mixedNoopAfter = await transactionState('__epColorNoopMixed');
 const mixedNoopState = await evJson(`(function(){
   return import('/js/store.js').then(function (mod) {
     if (window.__epMixedNoopDirtyOff) window.__epMixedNoopDirtyOff();
-    var nodes = document.querySelectorAll('.msg.ai');
+    var nodes = document.querySelectorAll('.aip-msg.ai');
     var node = nodes[nodes.length - 1];
     return JSON.stringify({ dirtyEvents: window.__epMixedNoopDirtyEvents,
       footer: !!(node && node.querySelector('.plan-foot')) });
@@ -2039,7 +2039,7 @@ const twoHighlightUi = await evJson(`(function(){
   return st.then(function (mod) {
     var run = window.__epTxnTwo;
     if (window.__epTxnDirtyOff) window.__epTxnDirtyOff();
-    var nodes = document.querySelectorAll('.msg.ai');
+    var nodes = document.querySelectorAll('.aip-msg.ai');
     var foot = nodes[nodes.length - 1].querySelector('.plan-foot');
     var buttons = foot ? Array.prototype.slice.call(foot.querySelectorAll('button')).map(function (b) { return b.textContent.trim(); }) : [];
     var save = buttons.indexOf('Save changes') >= 0 ? foot.querySelectorAll('button')[buttons.indexOf('Save changes')] : null;
@@ -2108,7 +2108,7 @@ await ev(`(function(){
 })()`);
 const gatedPlan = await beginPlanIn('__epTxnGated', 'Add one highlight', [twoHighlights[0]], 'gated');
 await ev(`(function(){
-  var nodes = document.querySelectorAll('.msg.ai');
+  var nodes = document.querySelectorAll('.aip-msg.ai');
   nodes[nodes.length - 1].querySelector('.plan-actions .primary').click();
   return 1;
 })()`);
@@ -2224,7 +2224,7 @@ try {
 const failureAfter = await transactionState('__epTxnFailure');
 const failureCalls = await ev('window.__epTxnHighlightCalls');
 const failureHasFooter = await ev(`(function(){
-  var nodes = document.querySelectorAll('.msg.ai');
+  var nodes = document.querySelectorAll('.aip-msg.ai');
   return !!nodes[nodes.length - 1].querySelector('.plan-foot');
 })()`);
 check('the first execution failure stops the plan and restores the exact model, dirty state, and history',
@@ -2244,7 +2244,7 @@ const metadataBefore = await transactionState('__epTxnUnverified');
 const metadataRun = await approvePlanIn('__epTxnUnverified');
 const metadataAfter = await transactionState('__epTxnUnverified');
 const metadataHasFooter = await ev(`(function(){
-  var nodes = document.querySelectorAll('.msg.ai');
+  var nodes = document.querySelectorAll('.aip-msg.ai');
   return !!nodes[nodes.length - 1].querySelector('.plan-foot');
 })()`);
 check('a required verification that is unavailable fails closed and rolls back instead of claiming success',
@@ -2297,7 +2297,7 @@ const switchSetup = await ev(`(async function(){
   var app = await import('/js/app.js');
   var st = await import('/js/store.js');
   var d = st.activeDoc();
-  var nodes = document.querySelectorAll('.msg.ai');
+  var nodes = document.querySelectorAll('.aip-msg.ai');
   var prior = nodes[nodes.length - 1];
   window.__epSwitch = {
     done: false, result: null, error: null, doc: d,
@@ -2328,7 +2328,7 @@ let switchCardSeen = false;
 while (switchWaited < 30000) {
   const status = await evJson(`(function(){
     var run = window.__epSwitch;
-    var nodes = document.querySelectorAll('.msg.ai');
+    var nodes = document.querySelectorAll('.aip-msg.ai');
     var node = nodes[nodes.length - 1];
     var card = node && node.dataset.id !== run.beforeNodeId ? node.querySelector('.plan-actions') : null;
     return JSON.stringify({ done: run.done, card: !!card });
@@ -2336,7 +2336,7 @@ while (switchWaited < 30000) {
   if (status.card) {
     switchCardSeen = true;
     await ev(`(function(){
-      var nodes = document.querySelectorAll('.msg.ai');
+      var nodes = document.querySelectorAll('.aip-msg.ai');
       nodes[nodes.length - 1].querySelector('.plan-actions .mini-btn:not(.primary)').click();
       return 1;
     })()`);
@@ -2381,7 +2381,7 @@ const structuralFailureBefore = await evJson(`(function(){
 const structuralFailureRun = structuralFailurePlan.card ? await approvePlanIn('__epTxnStructuralFailure') : null;
 const structuralFailureAfter = await evJson(`(function(){
   var d = window.__epTxnStructuralFailure.doc;
-  var nodes = document.querySelectorAll('.msg.ai');
+  var nodes = document.querySelectorAll('.aip-msg.ai');
   var node = nodes[nodes.length - 1];
   return JSON.stringify({ pages: d.numPages, pageOps: JSON.stringify(d.pageOps),
     undo: (d.structUndoStack || []).length, history: d.history.length, hIndex: d.hIndex,
@@ -2483,7 +2483,7 @@ const sharedWriterPlan = await beginPlanIn('__epTxnSharedWriter', 'Replace text 
   { op: 'replace_text', page: PAGE, find: 'functional test fixture', replace: 'Plan-owned replacement.' },
 ], 'gated');
 await ev(`(function(){
-  var nodes = document.querySelectorAll('.msg.ai');
+  var nodes = document.querySelectorAll('.aip-msg.ai');
   var card = nodes[nodes.length - 1].querySelector('.plan-actions');
   if (card) card.querySelector('.primary').click();
   return !!card;

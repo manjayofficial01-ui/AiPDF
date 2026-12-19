@@ -1,7 +1,7 @@
 ﻿# AiPDF Editor
 
 [![Use AiPDF Editor online — no install needed](https://img.shields.io/badge/Use_it_online-no_install_needed-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](https://aipdf-editor-swart.vercel.app)
-[![Version](https://img.shields.io/badge/version-2.31.3-3358d4?style=flat-square)](https://github.com/manjayofficial01-ui/AiPDF/releases/tag/v2.31.3)
+[![Version](https://img.shields.io/badge/version-2.32.0-3358d4?style=flat-square)](https://github.com/manjayofficial01-ui/AiPDF/releases/tag/v2.32.0)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-16a34a?style=flat-square)](LICENSE)
 [![Author / VibeCoder](https://img.shields.io/badge/author%20%2F%20vibecoder-Manjay%20Dongol-0f172a?style=flat-square)](https://github.com/manjayofficial01-ui)
 [![Country: Nepal](https://img.shields.io/badge/country-Nepal%20%F0%9F%87%B3%F0%9F%87%B5-dc143c?style=flat-square)](#author-website--licence)
@@ -13,7 +13,7 @@
 A modern, Electron‑based PDF **viewer and editor** for Windows — one fast,
 local‑first desktop app that studies the category leaders (Adobe Acrobat,
 Foxit, PDFelement, Nitro PDF, and PDF‑XChange) and integrates the capabilities
-that matter most. The current release is **v2.31.3**.
+that matter most. The current release is **v2.32.0**.
 
 Everything the job needs is built in: commenting and markup, Acrobat‑style
 direct text editing (with table‑aware, cell‑scoped edits), object editing,
@@ -34,9 +34,9 @@ and nothing changes until you approve it.
 > (OpenAI, OpenRouter, Groq, Ollama, LM Studio…) and your documents are sent
 > only to the endpoint you choose.
 
-![AiPDF Editor — main window (light theme, v2.31.3)](screenshots/aipdf-editor.png)
-![AiPDF Editor — main window (dark theme, v2.31.3)](screenshots/aipdf-editor-dark.png)
-![AiPDF Editor — Documents ribbon tab with the batch tool catalogue (light theme, v2.31.3)](screenshots/aipdf-editor-documents.png)
+![AiPDF Editor — main window (light theme, v2.32.0)](screenshots/aipdf-editor.png)
+![AiPDF Editor — main window (dark theme, v2.32.0)](screenshots/aipdf-editor-dark.png)
+![AiPDF Editor — Documents ribbon tab with the batch tool catalogue (light theme, v2.32.0)](screenshots/aipdf-editor-documents.png)
 
 > **🚀 Not a programmer? No problem.**
 > See the [**step-by-step installation guide**](INSTALL.md) — every click and
@@ -58,7 +58,7 @@ The renderer was already a browser application (ES modules served over local
 HTTP by the desktop shell), so the online edition is the **same codebase and
 the same interface** — not a rewrite:
 
-![AiPDF Editor — browser edition at aipdf-editor-swart.vercel.app (v2.31.3-web, light theme)](screenshots/aipdf-editor-web.png)
+![AiPDF Editor — browser edition at aipdf-editor-swart.vercel.app (v2.32.0-web, light theme)](screenshots/aipdf-editor-web.png)
 
 | Piece | File | Role |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ the same interface** — not a rewrite:
 | Build | `scripts/build-web.mjs` | Assembles `web-dist/`: the renderer plus the vendored pdf.js / pdf-lib / Tesseract libraries at the same `/v/…` routes the desktop server uses. |
 
 The deployed build is cut from the same source tree as the desktop release
-(`2.31.3`): the in-app version label reads `2.31.3-web`, and the browser
+(`2.32.0`): the in-app version label reads `2.32.0-web`, and the browser
 edition carries the same ribbon, themes, AI Skills, Hot Folder, Auto Bookmarks
 and native editing tools. Because a web page has no native menu bar, the web
 title bar adds a **full-screen** button next to the theme and preferences
@@ -137,7 +137,7 @@ Mapped from the capabilities that define the category leaders:
 | **Protect** | **AES‑256 encryption** (user/owner passwords), granular permissions (print/copy/modify/annotate/fill), manual redaction marks + apply/sanitize, and remove security. **Redaction is verified, not assumed**: the text under every mark is captured before anything changes, the bytes a save is about to write are reopened with pdf.js, and each marked string is searched for. A black box over live text fails that check and says so — with one click to convert those pages to images and re‑check. Applying redactions also stops writing the finding's description into the file's annotation comments, which used to leak the category (and the AI's reason) into a "sanitized" document. | Acrobat / Nitro |
 | **Save reliability** | A save never truncates your file and then fills it. The bytes land in a sibling temp file, are flushed to the device, and only then swap in with an atomic rename, so an interrupted save leaves the **previous document whole** instead of a short, unreadable file. The revision before this one is kept as `<name>.pdf.bak` (one copy, replaced each save; a setting if you do not want it) and **File ▸ Restore Previous Version…** swaps back — the swap is two‑phase, so restoring is itself undoable. A file that carries an **applied digital signature** is announced in the status bar and the save asks before rebuilding the bytes the signature covers, because a broken signature still renders: nothing looks wrong, every validator disagrees. | — |
 | **Trust Preview** | Before changed bytes are written, AiPDF renders the original and candidate PDFs, compares text and pixels, highlights changed regions, and checks them against expected edit areas. Unexplained visual changes block the save unless the user explicitly overrides the warning. | Acrobat / Word |
-| **AI assistant** | Summarize, translate, proofread, rewrite selections, ask questions about the open document (or *all* open documents at once). Responses include navigable **`[p.N]` citations** that jump to and flash the referenced passage, plus **suggested follow‑up questions** under every answer. Two trust rules: document text is fenced as `<document untrusted="true">` (a sentence inside your PDF that says "ignore your instructions" is data the model is told to report, not obey, and the fence tags are stripped from the payload so it cannot be escaped), and the **first upload of a session asks permission** — what is leaving, how much of it, and to which host. Settings ▸ *Files & trust* turns that into always‑ask, always‑allow, or never. | Acrobat AI Assistant |
+| **AI assistant (v2.32)** | Ask questions about the open document and get an answer that **cites the exact passage it used**. Every authorised page is indexed into a **coverage ledger**; the extracted passages become **evidence records with application‑issued IDs**; a **query planner** classifies the question; **hybrid retrieval** (BM25 + term coverage + structure, fused with Reciprocal Rank Fusion) selects the evidence; and a **verification layer** checks every citation — existence, revision, claim support, verbatim quotation, unverified numbers — before the answer appears. "List every …" runs a **coverage‑aware scan** with deterministic counts instead of a top‑K slice; arithmetic is computed by a **deterministic service**, not the model; the panel shows the **real coverage** and names the pages it could not read. Scope selector (document / current page / selection), document‑only mode, suggested questions and quick actions (**both dismissible — they start hidden and the sparkle button in the header brings them back**), streaming answers, inline source chips, copy / regenerate / export / sources / feedback, new conversation and clear history, and a resizable panel. See [AI Assistant (v2.32)](#ai-assistant-v232--the-panel-that-cites-what-it-used). | Acrobat AI Assistant |
 | **Verified AI editing** | The agent stops proposing and waits. Read‑only inspection → a typed edit plan → every operation resolved against the real document → **a preview card with the before/after text** → you approve → the deterministic writers apply it → the candidate file is rebuilt, reopened and searched to confirm each change. See [Verified AI editing](#verified-ai-editing--the-plan-comes-first). | blueprint‑grade, none shipped |
 | **AI Skills (v2.30)** | A local, named prompt library: four built‑ins (Executive brief, Key clauses, Stakeholder questions, What changed on this page) plus your own skills with a name, one‑line hint, scope (current page / whole document / all open documents / selection) and a prompt with `{{title}}`, `{{page}}`, `{{pages}}`, `{{selection}}`, `{{author}}`, `{{date}}` placeholders. Stored in local settings, one click from the AI dock chip, AI menu and command palette, and routed through the normal consent + citation pipeline. See [AI Skills](#ai-skills--reusable-prompt-library). | Foxit Skills |
 | **Auto Bookmarks (v2.30)** | Offline heading detection turns the document's own typography into a real PDF outline: lines merged by baseline, headings ranked by distinct font size (up to three levels), footers/numeric lines rejected, and genuine `/Outlines` destinations written into the saved file so they survive Save and appear in every reader. See [Auto Bookmarks](#auto-bookmarks--a-real-outline-written-into-the-file). | Foxit AI Bookmark |
@@ -153,11 +153,26 @@ Mapped from the capabilities that define the category leaders:
 
 ---
 
-## Release highlights — v2.27 → v2.31.3
+## Release highlights — v2.27 → v2.32.0
 
-The current release is **v2.31.3**. Everything below was verified against the
+The current release is **v2.32.0**. Everything below was verified against the
 source tree and a fresh installer rather than assumed:
 
+- **v2.32.0 — the AI Assistant panel, rebuilt on document intelligence.** The
+  panel now runs a real pipeline instead of concatenating the first 40 pages:
+  every authorised page is indexed into a **coverage ledger**, the extracted
+  passages become **evidence records with application‑issued IDs**, a **query
+  planner** classifies the question (fact / exhaustive / summary / comparison /
+  numerical / visual / follow‑up), **hybrid retrieval** (BM25 + term coverage +
+  structure, fused with Reciprocal Rank Fusion) selects the evidence, and a
+  **verification layer** checks every citation — existence, revision, claim
+  support, verbatim quotation and unverified numbers — before the answer is
+  shown. "List every …" runs a coverage‑aware scan with deterministic
+  occurrence counts instead of a top‑K slice, arithmetic is computed by a
+  deterministic service rather than the model, and the panel shows the real
+  coverage of the document and names the pages it could not read. Gate:
+  `test:aipanel` (33 checks). See
+  [AI Assistant (v2.32)](#ai-assistant-v232--the-panel-that-cites-what-it-used).
 - **v2.31.3 — native image clipboard.** Copy, cut and paste an image selected
   with **Edit object** and it stays a native PDF image object: the original
   image XObject reference is reused (never rasterised, never flattened), a
@@ -660,6 +675,75 @@ Agent all work on scanned pages after OCR.
 
 ---
 
+## AI Assistant (v2.32) — the panel that cites what it used
+
+Before v2.32 the assistant answered by concatenating the first N pages of the
+open document into one prompt and asking the model to write `[p.N]` markers.
+The model chose the page numbers, so a citation was a guess dressed as a
+reference, and the panel could not say which pages it had never read.
+
+The rebuilt panel runs a document‑intelligence pipeline instead. Each stage is
+a separate module under `src/renderer/js/ai/`, and every stage can refuse to
+continue rather than produce a plausible answer.
+
+```
+context → index → plan → retrieve → package → model → verify → publish
+```
+
+| Stage | Module | What it guarantees |
+| --- | --- | --- |
+| Context | `ai/doc-context.js` | The answer is bound to a **document ID + revision ID**. A file name is not an identifier. An edit bumps the revision, and a response produced against the old revision is refused instead of shown. |
+| Index | `ai/ingest.js` | **Every authorised page** is read — not the visible page, not the first few. Text is split into structural blocks with a PDF‑space bounding region. A page with no text layer is recorded as *partial* with a reason, never silently skipped. |
+| Coverage | `ai/coverage.js` | A **page coverage ledger** with mutually exclusive states (pending / processing / processed / partial / failed / excluded). The panel shows it, and the answer quotes it when it is incomplete. |
+| Evidence | `ai/evidence.js` | Every passage becomes an **evidence record with an application‑issued ID** (`E‑12`), the displayed page label, the extraction method and the source region. The model may only cite IDs that exist. |
+| Plan | `ai/planner.js` | A **query planner** classifies the question (fact, exhaustive, summary, section summary, comparison, numerical, visual, translate, transform, follow‑up) and resolves the scope. The default scope is the **whole document**; a narrower scope must be asked for. |
+| Retrieve | `ai/retrieval.js` | **Hybrid retrieval**: BM25 (exact numbers and names) + term coverage (paraphrases) + structure, fused with **Reciprocal Rank Fusion** (k = 60). "All / every / complete / count" switches to a **coverage‑aware scan** with deterministic occurrence counts instead of a top‑K slice. |
+| Calculate | `ai/calc.js` | Arithmetic is computed by a **deterministic service** on scaled integers, with the inputs, formula and result shown. Mixed currencies and undefined baselines are refused, not guessed. |
+| Verify | `ai/verify.js` | Before an answer is shown: the citation **exists**, belongs to **this revision**, **supports the claim**, and any quoted passage really occurs in the source. Numbers that appear nowhere in the cited evidence are reported. Unsupported claims are removed or disclosed — never presented as fact. |
+| Panel | `ai/panel.js` | The interface: document indicator, coverage indicator, scope selector, suggested questions, quick actions, streaming answers, inline source chips, answer actions (copy / regenerate / export / sources / feedback), new conversation and clear history, and a resizable panel. The suggestion chips are **yours to dismiss**: they start hidden, the sparkle button in the header brings them back, and each block has its own close control. |
+
+### What the user sees
+
+![AiPDF Editor — rebuilt AI Assistant panel](screenshots/ai-panel-rebuilt.png)
+
+The header names the active document and its revision; the green line is the
+**real** coverage (`3/3 pages ready`), not a spinner. Every claim carries the
+source it came from — click the chip and the viewer jumps to the exact region
+of that page. When coverage is partial, the answer says so and names the pages
+it could not read, and offers **Read scanned pages** to run OCR on them rather
+than pretending they were read.
+
+The suggestion chips — the quick actions above the composer and the suggested
+questions — are shortcuts, and they are **yours to dismiss**. They start
+hidden; the sparkle button in the header brings them back, and each block
+carries its own **×** so they can be closed where they are. The choice is
+remembered, so the panel opens the way you left it. The two lists never
+overlap: the quick actions are the document **operations** (Summarise, Tables,
+Extract data, Outline) and the suggested questions are the **questions**, chosen
+for the kind of document you actually opened.
+
+![AiPDF Editor — AI Assistant panel with the suggestion chips dismissed](screenshots/ai-panel-rebuilt-hidden.png)
+
+Two guarantees are worth calling out because they are the ones the old panel
+could not make:
+
+- **A citation that is not there is removed.** The model can only cite IDs the
+  application issued; an invented one is stripped and disclosed in the
+  limitations block.
+- **An exhaustive question gets exhaustive coverage.** "List every deadline"
+  scans every eligible page and reports a deterministic count, and says which
+  pages it could not analyse.
+
+### Gate
+
+`npm run test:aipanel` — 36 headless checks covering the panel structure, the
+suggestion show/hide/close control, the index, the planner, retrieval, the
+exhaustive scan, the calculator, the verifier, the rendered answer and the
+panel's survival of a rebuild. The model is stubbed, so the suite measures the
+application rather than the network.
+
+---
+
 ## Verified AI editing — the plan comes first
 
 `Ctrl+Alt+E` (**AI ▸ Verified Edit Plan…**), the *Edit for me* group on the AI
@@ -977,7 +1061,7 @@ window (via `scripts/win-visible.ps1`) and that `requestAnimationFrame` fires.
 
 ## Project status
 
-- **Current release: v2.31.3** (tag `v2.31.3`, `main`). View, comment, edit,
+- **Current release: v2.32.0** (tag `v2.32.0`, `main`). View, comment, edit,
   organize, forms, protect, convert, batch and AI pipelines are implemented and
   verified end‑to‑end via the headless tests above.
 - The trust layer is measured rather than claimed: an interrupted save leaves
@@ -989,7 +1073,11 @@ window (via `scripts/win-visible.ps1`) and that `requestAnimationFrame` fires.
   **Auto Bookmarks** written into the saved PDF, and **Hot Folder** unattended
   batch processing. **v2.31** consolidated the interface on one token source,
   one optical icon size and an icon‑only ribbon; **v2.31.2 / v2.31.3** made
-  lifted layers stay editable and kept copied images native.
+  lifted layers stay editable and kept copied images native. **v2.32** rebuilt
+  the **AI Assistant panel** on a document‑intelligence pipeline: a page
+  coverage ledger, application‑issued evidence IDs, hybrid retrieval, a
+  coverage‑aware exhaustive scan, deterministic arithmetic and a citation
+  verifier — see [AI Assistant (v2.32)](#ai-assistant-v232--the-panel-that-cites-what-it-used).
 - **v2.25** added an offline **checker and repair surface** for PDF/UA / WCAG
   (tag order, `/Lang`, alt text, headings, table structure) plus document
   forensics, the Trust Center ledger and a local version timeline. The checker

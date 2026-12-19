@@ -1,7 +1,24 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import path from 'node:path';
 
 const DIR = 'src/renderer/js';
-const files = readdirSync(DIR).filter(f => f.endsWith('.js'));
+
+/** Every renderer module, including nested folders (src/renderer/js/ai/*). */
+function collect(dir, prefix = '') {
+  const out = [];
+  for (const entry of readdirSync(dir)) {
+    const abs = path.join(dir, entry);
+    const rel = prefix ? `${prefix}/${entry}` : entry;
+    if (statSync(abs).isDirectory()) {
+      out.push(...collect(abs, rel));
+      continue;
+    }
+    if (/\.(js|mjs)$/.test(entry)) out.push(rel);
+  }
+  return out;
+}
+
+const files = collect(DIR);
 const exportsMap = {};
 
 for (const f of files) {
@@ -17,6 +34,19 @@ for (const f of files) {
     }
   }
   exportsMap[f] = names;
+}
+
+/**
+ * Resolve a relative import specifier to a module key inside DIR.
+ * Returns null for bare specifiers (node builtins) and for absolute URLs.
+ */
+function resolveSpec(fromFile, spec) {
+  if (!spec.startsWith('.')) return null;
+  const base = path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), spec));
+  if (existsSync(`${DIR}/${base}`)) return base;
+  if (existsSync(`${DIR}/${base}.js`)) return `${base}.js`;
+  if (existsSync(`${DIR}/${base}.mjs`)) return `${base}.mjs`;
+  return undefined; // resolved-looking but missing
 }
 
 /** Blank out comments, strings, template literals and regex literals while
@@ -122,13 +152,14 @@ for (const f of files) {
       const a = part.trim().split(/\s+as\s+/);
       return { src: (a[0] || '').trim(), local: (a[1] || a[0] || '').trim() };
     }).filter((p2) => p2.src);
-    const target = m[2].replace(/^\.\//, '');
+    const target = resolveSpec(f, m[2]);
     pairs.forEach((pr) => bound.add(pr.local));
-    if (!target.endsWith('.js') || target.startsWith('/')) continue;
+    if (target === null) continue;
+    if (target === undefined) { console.log(`[${f}] imports from missing file '${m[2]}'`); problems++; continue; }
     const ex = exportsMap[target];
-    if (!ex) { console.log(`[${f}] imports from missing file ./${target}`); problems++; continue; }
+    if (!ex) { console.log(`[${f}] imports from missing file '${m[2]}'`); problems++; continue; }
     for (const pr of pairs) {
-      if (!ex.has(pr.src)) { console.log(`[${f}] imports '${pr.src}' from ./${target} - NOT EXPORTED`); problems++; }
+      if (!ex.has(pr.src)) { console.log(`[${f}] imports '${pr.src}' from '${m[2]}' - NOT EXPORTED`); problems++; }
     }
   }
   for (const m of raw.matchAll(/import\s*\*\s*as\s+([A-Za-z0-9_$]+)\s*from/g)) namespaces.add(m[1]);
@@ -207,6 +238,29 @@ for (const f of files) {
   // Named function expressions such as addEventListener('focus', function onFocus(){…}).
   for (const m of raw.matchAll(/function\s*\*?\s*([A-Za-z0-9_$]+)\s*\(/g)) extra.add(m[1]);
   for (const m of raw.matchAll(/[{,;\n]\s*(?:async\s+)?([A-Za-z0-9_$]+)\s*\([^)]*\)\s*\{/g)) extra.add(m[1]);
+  // Class members: `get x()`, `set x(v)`, `static x()`, plain `x()`. The
+  // parameter list may itself contain a default arrow function, so the closing
+  // parenthesis is found by depth counting rather than by regex.
+  for (const m of raw.matchAll(/(?:^|[{;,(\s])(?:(?:async\s+)?(?:get|set)\s+|(?:async\s+)?static\s+)?([A-Za-z0-9_$]+)\s*\(/g)) {
+    const name = m[1];
+    let depth = 0;
+    let k = m.index + m[0].length - 1;
+    for (; k < raw.length; k++) {
+      const ch = raw[k];
+      if (ch === '(') depth++;
+      else if (ch === ')') { depth--; if (depth === 0) break; }
+    }
+    const after = raw.slice(k + 1).replace(/^\s*/, '');
+    if (after.startsWith('{')) extra.add(name);
+  }
+  // `for (const x of …)` / `for (const [a, b] of …)` introduce bindings too.
+  for (const m of raw.matchAll(/for\s*\(\s*(?:const|let|var)\s+([A-Za-z0-9_$]+)\s+of\s/g)) extra.add(m[1]);
+  for (const m of raw.matchAll(/for\s*\(\s*(?:const|let|var)\s*\[([^\]]*)\]\s+of\s/g)) {
+    for (const part of m[1].split(',')) {
+      const seg = part.trim().split(/[:=]/)[0].trim();
+      if (/^[A-Za-z0-9_$]+$/.test(seg)) extra.add(seg);
+    }
+  }
   {
     const rx = /(?:const|let|var)\s*\{/g;
     let dm;

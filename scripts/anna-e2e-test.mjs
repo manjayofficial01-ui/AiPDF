@@ -353,6 +353,23 @@ async function click(sessionId, selector, text = null, last = false) {
     })()`, false);
     point.x += frame.left;
     point.y += frame.top;
+    // The host dashboard can render the app iframe taller than its own visible
+    // viewport, clipping the bottom of a tall modal footer. A mouse event that
+    // lands outside the top-level viewport hits nothing, so fall back to a DOM
+    // click on the element itself (the same handler a real click fires).
+    const hostView = await evaluate(sessionId, `({ w: innerWidth, h: innerHeight })`, false).catch(() => null);
+    if (hostView && (point.x < 0 || point.y < 0 || point.x > hostView.w || point.y > hostView.h)) {
+      const clicked = await evaluate(sessionId, `(() => {
+        const root = ${last ? `Array.from(document.querySelectorAll('.msg.ai')).at(-1)` : 'document'};
+        if (!root) return false;
+        const nodes = Array.from(root.querySelectorAll(${JSON.stringify(selector)}));
+        const el = ${text == null ? (last ? 'nodes.at(-1)' : 'nodes[0]') : `nodes.filter((node) => node.textContent.trim() === ${JSON.stringify(text)})${last ? '.at(-1)' : '[0]'}`};
+        if (!el) return false;
+        el.click();
+        return true;
+      })()`);
+      if (clicked) return;
+    }
   }
   for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) {
     await cdp.send('Input.dispatchMouseEvent', {
@@ -754,6 +771,15 @@ async function main() {
   await frameEval(`window.AIPDF_ANNA === true && !!window.ANNA_RUNTIME && window.__aipdfBooted === true
     && window.__aipdfState.docs.length === 0 && window.__aipdfSettings.recents.length === 0`);
   check('fresh Anna install has AIPDF_ANNA, connected ANNA_RUNTIME, and __aipdfBooted', true);
+  // AC-009: no flow may depend on native dialogs (silent no-ops in the Anna
+  // iframe). Count every call; the final check requires zero.
+  await evaluate(sessionId, `(() => {
+    window.__nativeDialogs = 0;
+    for (const name of ['alert', 'confirm', 'prompt']) {
+      try { window[name] = () => { window.__nativeDialogs++; return undefined; }; } catch { /* non-writable */ }
+    }
+    return true;
+  })()`);
 
   await frameUpload(FIXTURE, '#ewOpen');
   await waitFor(sessionId, `(() => { const s = window.__aipdfState; const d = s.docs.find((x) => x.id === s.activeId); return !!d && d.numPages === 3 && document.querySelectorAll('#pages .page').length === 3; })()`, 'three-page upload');
@@ -783,6 +809,44 @@ async function main() {
   check('summary Q&A receives the deterministic mock answer with page citations', true);
   await waitFor(sessionId, `document.querySelectorAll('.ai-followups .ai-chip').length === 3`, 'deterministic follow-up suggestions');
   check('summary answer renders three deterministic follow-up suggestions', true);
+
+  // AC-010 / AC-012: every Energy-deducting quick action names its estimated
+  // cost before it can be clicked, and the dock states where state really lives.
+  const energyUi = JSON.parse(await evaluate(sessionId, `(() => {
+    const chips = Array.from(document.querySelectorAll('.ai-actions .ai-chip[data-energy]'));
+    const note = document.querySelector('.ai-anna-note .ai-energy-note');
+    const store = document.querySelector('.ai-anna-note .ai-storage-note');
+    const first = chips[0];
+    return JSON.stringify({
+      chips: chips.length,
+      labelled: chips.every((c) => /^\\d+ Energy$/.test(c.dataset.energyLabel || '') && Number(c.dataset.energy) >= 1),
+      badge: first ? getComputedStyle(first, '::after').content : '',
+      text: first ? first.textContent.trim() : '',
+      note: note ? note.textContent : '',
+      store: store ? store.textContent : '',
+    });
+  })()`));
+  check('every AI quick action shows its Energy estimate before it can be clicked',
+    energyUi.chips >= 8 && energyUi.labelled && /Energy/.test(energyUi.badge)
+      && /Estimated cost: 1 Energy/.test(energyUi.note), safeText(JSON.stringify(energyUi)));
+  check('AI dock states truthful storage status on Anna',
+    /Anna account|session only/i.test(energyUi.store), energyUi.store);
+
+  // AC-009: Anna iframes omit allow-modals, so a confirmation must be a real
+  // in-app modal — window.confirm would be a silent no-op there.
+  const messageBoxResult = await evaluate(sessionId, `(async () => {
+    const pending = window.api.messageBox({ title: 'Confirm', message: 'Proceed with this action?', buttons: ['Yes', 'No'] });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    const modal = document.querySelector('.modal');
+    const text = modal ? modal.textContent : '';
+    const yes = modal ? Array.from(modal.querySelectorAll('.modal-foot button')).find((b) => b.textContent.trim() === 'Yes') : null;
+    if (yes) yes.click();
+    const value = await pending;
+    return JSON.stringify({ modal: !!modal, text, value, closed: !document.querySelector('.modal') });
+  })()`);
+  const mb = JSON.parse(messageBoxResult);
+  check('confirmations use an in-app modal on Anna, never window.confirm',
+    mb.modal && mb.value === 0 && mb.closed && /Proceed with this action\?/.test(mb.text), safeText(messageBoxResult).slice(0, 200));
 
   // Round-2 review P1, second half: the settings panel must not present an empty
   // "API key" field as if a personal credential were part of the host-model path.
@@ -899,7 +963,17 @@ async function main() {
   const download = new Promise((resolve, reject) => {
     let guid = null;
     let downloadName = '';
-    downloadTimer = setTimeout(() => reject(new TestFailure('Timed out waiting for Save As download')), 30000);
+    downloadTimer = setTimeout(async () => {
+      let diag = '';
+      try {
+        diag = await evaluate(sessionId, `JSON.stringify({
+          modals: Array.from(document.querySelectorAll('.modal')).map((m) => ((m.querySelector('.modal-head')?.textContent || '').trim() + ' [' + Array.from(m.querySelectorAll('.modal-foot button')).map((b) => b.textContent.trim()).join(' | ') + ']')),
+          toasts: Array.from(document.querySelectorAll('.toast')).map((t) => t.textContent.trim()),
+          busy: !!document.querySelector('.busy, [aria-busy="true"]'),
+        })`);
+      } catch { /* diagnostics only */ }
+      reject(new TestFailure('Timed out waiting for Save As download' + (diag ? ` — ${diag}` : '')));
+    }, 30000);
     cdp.on('Browser.downloadWillBegin', (params) => {
       guid = params.guid;
       downloadName = params.suggestedFilename || '';
@@ -962,6 +1036,8 @@ async function main() {
   }
 
   await delay(300);
+  const nativeDialogs = await evaluate(sessionId, `window.__nativeDialogs || 0`).catch(() => -1);
+  check('no flow called window.alert/confirm/prompt during the session', nativeDialogs === 0, `calls=${nativeDialogs}`);
   check('no renderer errors, CSP violations, or unexpected external network requests', violations.length === 0 && harnessErrors.length === 0,
     violations.length || harnessErrors.length ? JSON.stringify({ violations: violations.slice(0, 5), harnessErrors: harnessErrors.map((error) => safeText(error.message)) }) : 'clean');
   console.log(`ANNA_E2E_PASS ${passed} checks`);

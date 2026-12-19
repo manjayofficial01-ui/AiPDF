@@ -198,7 +198,7 @@
               paths.push(await persistWorkspaceEntry(path, files.get(path)));
             }
           } catch (err) {
-            window.alert(msg(err));
+            annaAlert(msg(err));
           }
         }
         input.remove();
@@ -318,12 +318,20 @@
 
   let annaRuntime = null;
   let annaRuntimePromise = null;
+  let annaHostMod = null;
+  /** Load the pure Anna host helpers (energy table, error classifier, EN/ZH). */
+  function annaHost() {
+    if (!annaHostMod) annaHostMod = import('./anna-host.js');
+    return annaHostMod;
+  }
   function annaConnect() {
     if (annaRuntimePromise) return annaRuntimePromise;
     annaRuntimePromise = (async () => {
       const mod = await import('/static/anna-apps/_sdk/latest/index.js');
       annaRuntime = await mod.AnnaAppRuntime.connect();
       window.ANNA_RUNTIME = annaRuntime;
+      subscribeAnnaHostEvents(annaRuntime);
+      hydrateAnnaStore().catch(() => { /* reported through storageStatus() */ });
       return annaRuntime;
     })().catch((err) => { annaRuntimePromise = null; throw err; });
     return annaRuntimePromise;
@@ -331,6 +339,127 @@
   if (IS_ANNA_HOST) {
     window.AIPDF_ANNA = true;
     annaConnect().catch(() => { /* the AI dialog surfaces the error on first use */ });
+  }
+
+  /* ── Anna host events: theme + locale (AC-016) ────────────────────────── */
+
+  function dispatchWindowEvent(name, detail) {
+    try {
+      if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+        window.dispatchEvent(new CustomEvent(name, { detail }));
+      }
+    } catch { /* test environments without DOM events */ }
+  }
+  function subscribeAnnaHostEvents(rt) {
+    if (!rt || typeof rt !== 'object') return;
+    try {
+      if (typeof rt.onThemeChange === 'function') {
+        rt.onThemeChange((ev = {}) => {
+          const theme = String(ev.theme || '');
+          if (theme) dispatchWindowEvent('aipdf:host-theme', { theme });
+        });
+      }
+      if (typeof rt.onLocaleChange === 'function') {
+        rt.onLocaleChange((ev = {}) => {
+          window.AIPDF_LANG = String(ev.lang || 'en');
+          dispatchWindowEvent('aipdf:host-locale', { lang: window.AIPDF_LANG });
+        });
+      }
+    } catch { /* older hosts: the app keeps its own theme */ }
+  }
+
+  /* ── APS durable state (AC-012) ───────────────────────────────────────── */
+  // Small state (settings, recents, AI skills, batch recipes, last receipt)
+  // lives in Anna's APS KV under the app scope. localStorage stays as an
+  // instant-boot mirror only: where Anna serves bundles from a per-app origin
+  // the mirror is per-origin and never follows the user to another device.
+
+  const ANNA_STORE_KEY = 'aipdf.store.v1';
+  const annaStore = { status: IS_ANNA_HOST ? 'pending' : 'local', hydrated: false, timer: null, flushing: null };
+  const annaTouched = new Set();
+
+  function annaStorageEvent() {
+    dispatchWindowEvent('aipdf:storage', { status: annaStore.status });
+  }
+  function setAnnaStoreStatus(status) {
+    if (annaStore.status === status) return;
+    annaStore.status = status;
+    annaStorageEvent();
+  }
+  function unwrapStorageValue(got) {
+    if (got && typeof got === 'object' && 'value' in got) return got.value;
+    return got;
+  }
+  async function hydrateAnnaStore() {
+    if (!IS_ANNA_HOST) return;
+    try {
+      const rt = await annaConnect();
+      if (!rt.storage || typeof rt.storage.get !== 'function') { setAnnaStoreStatus('session'); return; }
+      const got = await rt.storage.get({ key: ANNA_STORE_KEY, scope: 'app' });
+      const value = unwrapStorageValue(got);
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        const clean = sanitizePersistedStore(value);
+        for (const k of Object.keys(clean)) {
+          if (!annaTouched.has(k)) store[k] = clean[k];
+        }
+        persistStore();
+        dispatchWindowEvent('aipdf:store-hydrated', { keys: Object.keys(clean) });
+      }
+      annaStore.hydrated = true;
+      setAnnaStoreStatus('durable');
+    } catch {
+      annaStore.hydrated = true;
+      setAnnaStoreStatus('session');
+    }
+  }
+  function scheduleAnnaFlush() {
+    if (!IS_ANNA_HOST) return;
+    if (annaStore.timer) clearTimeout(annaStore.timer);
+    annaStore.timer = setTimeout(() => { annaStore.timer = null; flushAnnaStore(); }, 500);
+  }
+  async function flushAnnaStore() {
+    if (!IS_ANNA_HOST) return;
+    if (annaStore.flushing) return annaStore.flushing;
+    annaStore.flushing = (async () => {
+      try {
+        const rt = await annaConnect();
+        if (!rt.storage || typeof rt.storage.set !== 'function') { setAnnaStoreStatus('session'); return; }
+        await rt.storage.set({ key: ANNA_STORE_KEY, value: sanitizePersistedStore(store), scope: 'app' });
+        setAnnaStoreStatus('durable');
+      } catch {
+        setAnnaStoreStatus('session');
+      } finally {
+        annaStore.flushing = null;
+      }
+    })();
+    return annaStore.flushing;
+  }
+
+  /* ── Custom in-app dialogs (AC-009) ───────────────────────────────────── */
+  // Anna App iframes omit allow-modals, so window.alert/confirm/prompt are
+  // silent no-ops. On the Anna host every message box is a real DOM modal from
+  // the app's own dialog system (focus trap, Esc, accessible labels).
+
+  function annaDialogText(text) {
+    const d = document.createElement('div');
+    d.style.lineHeight = '1.55';
+    d.style.userSelect = 'text';
+    d.textContent = text;
+    return d;
+  }
+  async function annaAlert(text) {
+    if (!IS_ANNA_HOST) { window.alert(text); return; }
+    try {
+      const { showModal } = await import('./dialog.js');
+      await showModal({
+        title: 'AiPDF Editor',
+        width: 'narrow',
+        body: (b) => { b.appendChild(annaDialogText(String(text || ''))); },
+        buttons: [{ label: 'OK', value: 'ok', kind: 'primary', default: true }],
+      });
+    } catch (err) {
+      console.warn('AiPDF: dialog failed', err);
+    }
   }
 
   /** OpenAI-shaped message → Anna message ({role, content:{type,text}|blocks}). */
@@ -384,35 +513,71 @@
     if (code === 'APP_QUOTA_EXCEEDED' || code === 'quota_exceeded') return 'Anna quota exceeded — top up your Anna credits or pick another AI provider in Settings.';
     if (code === 'not_implemented') return 'The Anna host model is not available in this environment.';
     if (code === 'permission_denied') return 'Anna denied this call — reinstall the AiPDF Editor app from the Anna App Store.';
+    if (code === 'APP_TIMEOUT') return 'The Anna host model did not answer in time. Try again, or send a shorter request.';
     return raw;
+  }
+
+  /** One host completion with a hard deadline (AC-011: no unbounded waits). */
+  async function annaComplete(rt, request, timeoutMs) {
+    let timer = null;
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => {
+        const err = new Error('The Anna host model did not answer in time.');
+        err.code = 'APP_TIMEOUT';
+        reject(err);
+      }, timeoutMs);
+    });
+    try {
+      return await Promise.race([rt.llm.complete(request), deadline]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   async function annaChat(opts) {
     try {
       const rt = await annaConnect();
+      const host = await annaHost();
       const body = opts.body && typeof opts.body === 'object' ? opts.body : {};
       const messages = (Array.isArray(body.messages) ? body.messages : [])
         .map(annaMapMessage).filter(Boolean);
       if (!messages.length) return { ok: false, error: 'Empty AI request.' };
-      const request = { messages };
+      // thinking stays off (platform default for programmatic calls); the
+      // output budget is clamped to the synchronous ceiling.
+      const request = { messages, thinking: false };
       if (typeof body.temperature === 'number' && Number.isFinite(body.temperature)) request.temperature = body.temperature;
-      if (typeof body.max_tokens === 'number' && Number.isFinite(body.max_tokens)) request.maxTokens = body.max_tokens;
-      let reply;
-      try {
-        reply = await rt.llm.complete(request);
-      } catch (err) {
-        // Older hosts reject the system role — fold it into the first user turn.
-        if (/role|system/i.test(String((err && (err.message || err)) || err))) {
-          reply = await rt.llm.complete({ ...request, messages: annaMergeSystem(messages) });
-        } else {
-          throw err;
+      request.maxTokens = host.capAnnaTokens(body.max_tokens ?? body.maxTokens);
+      const timeoutMs = Number(window.AIPDF_ANNA_TIMEOUT_MS) > 0
+        ? Number(window.AIPDF_ANNA_TIMEOUT_MS)
+        : host.ANNA_LLM_TIMEOUT_MS;
+      let reply = null;
+      let lastErr = null;
+      let useMerged = false;
+      for (let attempt = 1; attempt <= host.ANNA_MAX_ATTEMPTS; attempt++) {
+        const req = useMerged ? { ...request, messages: annaMergeSystem(messages) } : request;
+        try {
+          reply = await annaComplete(rt, req, timeoutMs);
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+          const cls = host.classifyAnnaError(err);
+          // Older hosts reject the system role — fold it into the first user
+          // turn once. Every other failure is retried at most once, and only
+          // when the classifier says a retry can succeed (never on quota,
+          // permission, invalid-request or not-implemented errors).
+          if (cls.mergeSystem && !useMerged) { useMerged = true; continue; }
+          if (!cls.retryable || attempt >= host.ANNA_MAX_ATTEMPTS) break;
+          await new Promise((resolve) => setTimeout(resolve, 250));
         }
       }
+      if (lastErr || !reply) throw lastErr || new Error('AI request failed');
       const text = reply && reply.content && typeof reply.content.text === 'string' ? reply.content.text : '';
       // Streaming callers get the finished answer as one delta; the dock's
       // loading state resolves exactly as it does for non-streaming providers.
       if (opts.stream && streamHandler && text) streamHandler({ reqId: opts.reqId, delta: text, text });
       const result = { ok: true, text };
+      if (reply && reply.stopReason) result.stopReason = reply.stopReason;
       if (opts.raw) {
         result.json = {
           choices: [{
@@ -475,7 +640,7 @@
     async grantDroppedFile(path) {
       if (!store.settings?.webWorkspace || !path) return true;
       try { await persistWorkspaceEntry(path, files.get(path)); return true; }
-      catch (err) { window.alert(msg(err)); return false; }
+      catch (err) { annaAlert(msg(err)); return false; }
     },
     async fileExists(path) {
       if (files.has(path)) return true;
@@ -499,7 +664,31 @@
     async messageBox(opts = {}) {
       // Only ever used for rare confirmations; the index mapping matches the
       // desktop convention (first button = OK = 0).
-      const ok = window.confirm([opts.message, opts.detail].filter(Boolean).join('\n\n'));
+      const text = [opts.message, opts.detail].filter(Boolean).join('\n\n');
+      // Anna App iframes omit allow-modals: window.confirm() is a silent no-op
+      // there, so the confirmation must be a real in-app modal (AC-009).
+      if (IS_ANNA_HOST) {
+        const labels = Array.isArray(opts.buttons) && opts.buttons.length ? opts.buttons.map(String) : ['OK'];
+        try {
+          const { showModal } = await import('./dialog.js');
+          const picked = await showModal({
+            title: opts.title || 'AiPDF Editor',
+            width: 'narrow',
+            body: (b) => { b.appendChild(annaDialogText(text)); },
+            buttons: labels.map((label, i) => ({
+              label,
+              value: i,
+              kind: i === 0 ? 'primary' : 'ghost',
+              default: i === 0,
+            })),
+          });
+          return typeof picked === 'number' ? picked : labels.length - 1;
+        } catch (err) {
+          console.warn('AiPDF: dialog failed', err);
+          return labels.length - 1;
+        }
+      }
+      const ok = window.confirm(text);
       return ok ? 0 : (opts.buttons ? opts.buttons.length - 1 : 0);
     },
 
@@ -585,7 +774,23 @@
     },
 
     async storeGet(key, fallback) { return key in store ? store[key] : fallback; },
-    async storeSet(key, value) { store[key] = value; persistStore(); return true; },
+    async storeSet(key, value) {
+      store[key] = value;
+      persistStore();
+      // On Anna, mirror the change into APS (durable, cross-device) with a
+      // short debounce; the localStorage copy above is only the instant-boot
+      // mirror. storageStatus() reports what actually persisted (AC-012).
+      if (IS_ANNA_HOST) {
+        annaTouched.add(key);
+        setAnnaStoreStatus('pending');
+        scheduleAnnaFlush();
+      }
+      return true;
+    },
+    /** { status: 'durable'|'pending'|'session'|'local', backend: 'aps'|'local' } */
+    storageStatus() {
+      return { status: annaStore.status, backend: IS_ANNA_HOST ? 'aps' : 'local' };
+    },
 
     async workspaceList() {
       return Object.values(workspaceMeta)

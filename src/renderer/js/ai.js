@@ -6,6 +6,20 @@ import { svgIcon } from './icons.js';
 import { createTextEditFromSelection } from './textedit.js';
 import { extractJson, completionText, normalizeFollowups, normalizeOutline } from './aijson.js';
 import { detectLocalAi, applyLocalAiSettings } from './local-ai.js';
+import { estimateEnergy, kindFromPurpose, energyLabel, needsEnergyConfirm, annaT, normalizeAnnaLang } from './anna-host.js';
+// The rebuilt assistant panel. The provider layer stays here; the panel and
+// the document-intelligence layer live in ./ai/*.
+import {
+  renderAssistantPanel,
+  installResizeHandle,
+  submitQuestion,
+  pushMessage,
+  renderThinking,
+  renderAnswer,
+  renderMessages,
+  updatePanelStatus,
+  updateCoverage,
+} from './ai/panel.js';
 
 const MAX_CONTEXT_CHARS = 26000;
 
@@ -221,8 +235,11 @@ function headers(cfg = settings.ai) {
  * custom headers honoured) and transparently falls back to a direct fetch.
  * When `onDelta` is supplied the request streams and `onDelta(delta, fullText)`
  * fires for every token.
+ *
+ * Exported so the assistant panel can use the same provider path without the
+ * panel module importing this file (which would close a cycle).
  */
-async function callAI(messages, onDelta) {
+export async function callAI(messages, onDelta) {
   const a = settings.ai;
   // Gemini answers in a single generateContent round-trip (no SSE needed) —
   // the unified path already handles both shapes and tool calls.
@@ -715,19 +732,27 @@ let egressGranted = false;
  * @returns {Promise<boolean>} true when the request may go out.
  */
 export async function consentToEgress(info = {}) {
-  const mode = settings.aiEgress || 'ask';
-  if (mode === 'allow') return true;
-  if (mode === 'deny') {
-    toast('AI sharing is turned off. Enable it in Settings ▸ AI assistant.', 'warn', 5000);
-    return false;
-  }
-  if (egressGranted) return true;
-  if (!aiReady()) return false;
-  const doc = activeDoc();
   // Anna-only. Outside the Anna host there is no "anna" provider to select, and
   // the wording below must stay exactly as it is for every provider the user
   // configures themselves — the desktop app's AI is untouched by the review fix.
   const hosted = !!window.AIPDF_ANNA && settings.ai.provider === 'anna';
+  // Energy transparency (Anna Standards §4.2): every Energy-deducting action
+  // shows its estimate before it runs, and anything above 20 Energy needs an
+  // explicit custom confirmation modal even when egress consent was granted.
+  const energy = hosted
+    ? Math.max(1, Math.round(Number(info.energy) || estimateEnergy(info.kind || kindFromPurpose(info.purpose), info)))
+    : 0;
+  const mustConfirmEnergy = hosted && needsEnergyConfirm(energy);
+  const annaLang = normalizeAnnaLang(window.AIPDF_LANG);
+  const mode = settings.aiEgress || 'ask';
+  if (mode === 'allow' && !mustConfirmEnergy) return true;
+  if (mode === 'deny') {
+    toast('AI sharing is turned off. Enable it in Settings ▸ AI assistant.', 'warn', 5000);
+    return false;
+  }
+  if (egressGranted && !mustConfirmEnergy) return true;
+  if (!aiReady()) return false;
+  const doc = activeDoc();
   const host = hosted
     ? "Anna's host model (no key, billed to your Anna credits)"
     : (() => {
@@ -751,20 +776,29 @@ export async function consentToEgress(info = {}) {
   const route = hosted
     ? "It travels through Anna's app runtime to Anna's own model — this app contacts no third-party AI endpoint directly and sends no Authorization header."
     : '';
+  const cost = hosted ? ` ${energyLabel(energy)}.` : '';
+  const heavy = mustConfirmEnergy
+    ? ` This is above the 20 Energy confirmation line (${energy} Energy estimated). Nothing is sent until you confirm.`
+    : '';
   const go = await showModal({
-    title: 'Send document content to the AI?',
+    title: mustConfirmEnergy ? annaT(annaLang, 'energyConfirmTitle') : 'Send document content to the AI?',
     width: 'narrow',
     body: (b) => {
       b.appendChild(el('div', {
         style: { lineHeight: '1.55', userSelect: 'text' },
-        text: `${info.purpose || 'This request'} needs to send ${what} from ${doc ? doc.name : 'the open document'} to ${host}${hosted ? '' : ` (model: ${settings.ai.model || 'not chosen'})`}. Everything else — files, edits, saved history — stays on this machine. ${credential}${route ? ' ' + route : ''}`,
+        text: `${info.purpose || 'This request'} needs to send ${what} from ${doc ? doc.name : 'the open document'} to ${host}${hosted ? '' : ` (model: ${settings.ai.model || 'not chosen'})`}. Everything else — files, edits, saved history — stays on this machine. ${credential}${route ? ' ' + route : ''}${cost}${heavy}`,
       }));
     },
-    buttons: [
-      { label: 'Cancel', value: 'cancel', kind: 'ghost' },
-      { label: 'Allow this session', value: 'session', kind: 'ghost' },
-      { label: 'Allow', value: 'always', kind: 'primary', default: true },
-    ],
+    buttons: mustConfirmEnergy
+      ? [
+        { label: annaT(annaLang, 'energyCancel'), value: 'cancel', kind: 'ghost', default: true },
+        { label: annaT(annaLang, 'energyRun', { n: energy }), value: 'always', kind: 'primary' },
+      ]
+      : [
+        { label: 'Cancel', value: 'cancel', kind: 'ghost' },
+        { label: 'Allow this session', value: 'session', kind: 'ghost' },
+        { label: 'Allow', value: 'always', kind: 'primary', default: true },
+      ],
   });
   if (go === 'cancel' || !go) return false;
   if (go === 'always') { settings.aiEgress = 'allow'; saveSettings(); }
@@ -783,20 +817,49 @@ export function markEgressGrantedForSession() { egressGranted = true; }
 
 /* ── Public actions ─────────────────────────────────────────────────────── */
 
+/**
+ * Ask a question about the open document.
+ *
+ * The question now travels through the grounded pipeline: active-document
+ * context → page coverage ledger → evidence store → query plan → hybrid
+ * retrieval → verified evidence package → model → citation verification.
+ * The legacy "dump the first N pages and hope" path is gone, because it
+ * could not cite a passage, could not say which pages it had not read, and
+ * could not tell a real citation from an invented one.
+ *
+ * @param {string} question
+ * @param {'auto'|'page'|'doc'|'selection'|'alldocs'} scope
+ */
 export async function ask(question, scope = 'auto') {
   const doc = activeDoc();
   if (!doc) return;
   if (!aiReady()) { await configureAI(true); if (!aiReady()) return; }
   openAIDock();
-  let ctxScope = scope === 'auto'
-    ? (window.getSelection()?.toString().trim() ? 'selection' : (settings.ai.defaultScope || 'page'))
-    : scope;
-  if (scope === 'selection') ctxScope = 'selection';
-  const ctx = await contextFor(ctxScope === 'selection' ? 'selection' : ctxScope, question);
+
+  // Cross-document analysis keeps the old behaviour: it is a separate,
+  // explicitly-selected workflow, and the grounded pipeline is scoped to one
+  // authorised document by design.
+  if (scope === 'alldocs') return askAcrossDocuments(question);
+
+  const panelScope = scope === 'selection' ? 'selection'
+    : scope === 'page' ? 'page'
+      : scope === 'doc' ? 'document'
+        : 'document';
+  setPanelScope(panelScope);
+  await submitQuestion(question);
+}
+
+/**
+ * The pre-pipeline path, retained only for the multi-document workflow.
+ * Every answer it produces is still fenced and still cites by page, but it
+ * has no evidence store behind it.
+ */
+async function askAcrossDocuments(question) {
+  const ctx = await contextFor('alldocs', question);
   if (!(await consentToEgress({
     pages: ctx.pages.length,
     chars: ctx.text.length,
-    purpose: 'Answering from your document',
+    purpose: 'Answering across all open documents',
   }))) {
     pushMessage('user', question, []);
     pushMessage('ai', 'Nothing was sent to the AI. The question stayed on this machine.', []);
@@ -811,13 +874,8 @@ export async function ask(question, scope = 'auto') {
       renderAnswer(aiEl, acc, ctx.pages);
     });
     renderAnswer(aiEl, text || '(no response)', ctx.pages);
-    // A question that is really an edit request ("add page numbers", "make the
-    // title blue") still gets its answer — and then a one-click route into the
-    // verified plan, so the change does not depend on finding Edit mode.
     if (text && looksLikeEditRequest(question)) renderEditOffer(aiEl, question);
-    // Acrobat AI Assistant-style suggested follow-ups — best-effort, never
-    // blocks or fails the answer itself.
-    if (text) suggestFollowups(aiEl, question, text, ctxScope);
+    if (text) suggestFollowups(aiEl, question, text, 'alldocs');
   } catch (e) {
     renderAnswer(aiEl, `**Request failed.** ${escapeHtml(e.message)}`, []);
     toast(e.message.slice(0, 160), 'err', 6000);
@@ -855,7 +913,7 @@ function renderEditOffer(node, question) {
     onclick: () => { if (!state.ai.busy) { state.ai.mode = 'agent'; runAgentSafe(question); } },
   }));
   node.appendChild(wrap);
-  const host = node.closest('.ai-msgs');
+  const host = node.closest('.aip-msgs');
   if (host) host.scrollTop = host.scrollHeight;
 }
 
@@ -871,11 +929,11 @@ function renderFollowups(node, questions, scope) {
     }));
   }
   node.appendChild(wrap);
-  const host = node.closest('.ai-msgs');
+  const host = node.closest('.aip-msgs');
   if (host) host.scrollTop = host.scrollHeight;
 }
 
-async function suggestFollowups(node, question, answer, scope) {
+export async function suggestFollowups(node, question, answer, scope) {
   try {
     const reply = await chatComplete([
       { role: 'system', content: 'Given a question and its answer about a document, propose exactly 3 short follow-up questions the user would most likely ask next. Return ONLY a JSON array of strings — no commentary.' },
@@ -898,7 +956,7 @@ function renderOutlineTree(node, nodes) {
     tree.appendChild(row);
   }
   node.appendChild(tree);
-  const host = node.closest('.ai-msgs');
+  const host = node.closest('.aip-msgs');
   if (host) host.scrollTop = host.scrollHeight;
 }
 
@@ -1093,321 +1151,89 @@ export async function runAgentSafe(goal) {
   }
 }
 
+/**
+ * Render the assistant panel.
+ *
+ * The panel itself lives in ai/panel.js — it is a separate module so the
+ * document-intelligence layer (index, evidence, retrieval, verification) can
+ * be tested without the UI, and the UI can be tested without a provider.
+ * This function only supplies the provider-layer dependencies and mounts it.
+ */
 export function renderAIDock() {
   const host = document.getElementById('ctxBody');
   const panel = document.getElementById('context');
   if (!host || !panel) return;
   if (!state.ai.dockOpen) return;
   panel.classList.remove('hidden');
-  document.getElementById('ctxTitle').textContent = 'AI Assistant';
-
-  host.innerHTML = '';
-  const dock = el('div', { class: 'ai-dock' });
-  const msgs = el('div', { class: 'ai-msgs' });
-  dock.appendChild(msgs);
-
-  const doc = activeDoc();
-  const agentMode = state.ai.mode === 'agent';
-  if (!state.ai.messages.length) {
-    msgs.appendChild(el('div', { class: 'empty-state', style: { marginTop: '30px' } }, [
-      el('div', { html: svgIcon('ai', 26) }),
-      el('div', {
-        html: !doc
-          ? 'Open a PDF to start.'
-          : agentMode
-            ? (settings.aiPlanFirst !== false
-              ? 'Describe a change in plain language — <b>“add page numbers”</b>, <b>“make the title blue”</b>, <b>“add a DRAFT watermark”</b>, <b>“replace Acme with Globex everywhere”</b>.<br/>The AI reads the document and proposes an <b>edit plan</b>; nothing changes until you approve it, and every applied edit is undoable with Ctrl+Z.'
-              : 'The agent can <b>read, search, OCR and edit</b> this PDF directly — add text, replace words, highlight, redact, rotate or delete pages, set metadata.<br/>Every edit is undoable with Ctrl+Z.')
-            : 'Ask anything about this document.<br/>Answers cite the exact page they came from — click a citation to jump there.<br/>To <b>change</b> the PDF, switch to <b>Edit</b> and describe the change.',
-      }),
-    ]));
-  } else {
-    // The dock DOM is rebuilt from scratch on mode toggles and sidebar
-    // re-renders — replay the conversation so history survives.
-    for (const m of state.ai.messages) {
-      const node = el('div', { class: `msg ${m.role}`, dataset: { id: m.id } });
-      msgs.appendChild(node);
-      m.node = node;
-      if (m.role === 'user') node.innerHTML = escapeHtml(m.text);
-      else if (m.role === 'tool' && m.tool) {
-        node.innerHTML =
-          `<div class="tool-name">${escapeHtml(m.tool.name)}</div>` +
-          (m.tool.args ? `<div class="tool-args">${escapeHtml(m.tool.args)}</div>` : '') +
-          `<div class="tool-result${m.tool.err ? ' err' : ''}">${escapeHtml(String(m.tool.result).slice(0, 500))}</div>`;
-      } else renderAnswer(node, m.text || '', []);
-    }
-    msgs.scrollTop = msgs.scrollHeight;
-  }
-
-  const input = el('textarea', { placeholder: 'Ask about this document…  (Ctrl+Enter to send)' });
-  const scope = el('select', { style: { width: 'auto', height: '24px', fontSize: '11px' } }, [
-    el('option', { value: 'page', text: 'Current page' }),
-    el('option', { value: 'doc', text: 'Whole document' }),
-  ]);
-  if (state.docs.filter((d) => d.pdf).length > 1) {
-    scope.appendChild(el('option', { value: 'alldocs', text: 'All open documents' }));
-  }
-  scope.value = settings.ai.defaultScope || 'page';
-  if (![...scope.options].some((o) => o.value === scope.value)) scope.value = 'page';
-  scope.onchange = () => { settings.ai.defaultScope = scope.value; saveSettings(); };
-
-  /* Ask ⇄ Edit (agent) mode switch — always visible, in both modes. In Edit
-     mode the model plans the change and edits the PDF (through a plan you
-     approve when aiPlanFirst is on, directly through tools otherwise); the
-     scope selector applies to Ask mode only. */
-  const mode = state.ai.mode === 'agent' ? 'agent' : 'chat';
-  const planFirst = settings.aiPlanFirst !== false;
-  const askModeBtn = el('button', {
-    class: 'ai-mode-btn' + (mode === 'chat' ? ' on' : ''),
-    text: 'Ask',
-    title: 'Question-answer mode: the AI reads the document and answers with citations.',
+  const title = document.getElementById('ctxTitle');
+  if (title) title.textContent = 'AI Assistant';
+  installResizeHandle(panel);
+  renderAssistantPanel(host, {
+    callAI,
+    consent: consentToEgress,
+    aiReady,
+    configureAI,
+    runAgentSafe,
+    extractData,
+    outline,
+    suggestFollowups,
+    rerender: renderAIDock,
   });
-  const agentModeBtn = el('button', {
-    class: 'ai-mode-btn agent' + (mode === 'agent' ? ' on' : ''),
-    html: svgIcon('ai', 12) + '<span>Edit</span>',
-    title: planFirst
-      ? 'Edit mode: describe a change in plain language — the AI proposes an edit plan you approve before anything changes. (Ctrl+Alt+A)'
-      : 'Edit (agent) mode: the AI reads, writes and edits the PDF directly via tools. Every edit is undoable. (Ctrl+Alt+A)',
+}
+
+/** Switch the panel's scope selector (used by the legacy action helpers). */
+export function setPanelScope(scope) {
+  settings.aiAssistantScope = scope;
+  saveSettings();
+  const select = document.querySelector('.aip-select');
+  if (select) select.value = scope;
+}
+
+/**
+ * Refresh the Anna-only cost badges and notes in the open dock IN PLACE.
+ * A host event (locale change, APS storage status) must never re-render the
+ * dock: that would wipe the conversation, follow-up chips and pending plan.
+ */
+export function refreshAnnaDockNotes() {
+  const dock = document.querySelector('.aip-panel') || document.querySelector('.ai-dock');
+  if (!dock) return;
+  const lang = normalizeAnnaLang(window.AIPDF_LANG);
+  dock.querySelectorAll('.aip-chip[data-energy], .ai-chip[data-energy]').forEach((b) => {
+    const n = Number(b.dataset.energy) || 0;
+    b.dataset.energyLabel = annaT(lang, 'energyBadge', { n });
+    const base = b.title ? b.title.replace(/\s*·\s*Estimated cost:.*$/, '') : '';
+    b.title = `${base ? base + ' · ' : ''}${energyLabel(n)}`;
   });
-  const modeSwitch = el('div', { class: 'ai-mode' }, [askModeBtn, agentModeBtn]);
-  const setMode = (m) => { state.ai.mode = m; renderAIDock(); };
-  askModeBtn.onclick = () => setMode('chat');
-  agentModeBtn.onclick = () => setMode('agent');
-
-  const quick = mode === 'agent'
-    ? el('div', { class: 'ai-actions' }, [
-        ...(planFirst ? [
-          el('button', { class: 'ai-chip', text: 'Add page numbers', onclick: () => runAgentSafe('Add page numbers to every page, in the footer, as “Page 1 of N”.') }),
-          el('button', { class: 'ai-chip', text: 'Make the title blue', onclick: () => runAgentSafe('Make the document title on page 1 blue (#1d4ed8) without changing its wording.') }),
-          el('button', { class: 'ai-chip', text: 'Add a DRAFT watermark', onclick: () => runAgentSafe('Add a diagonal “DRAFT” text watermark to every page, drawn behind the content.') }),
-          el('button', { class: 'ai-chip', text: 'Add a footer', onclick: () => runAgentSafe('Add a footer to every page that reads “Confidential”.') }),
-          el('button', { class: 'ai-chip', text: 'Summarise into a note', onclick: () => runAgentSafe('Read the document, then add a sticky note on page 1 containing a concise summary (title + 3-5 bullet points).') }),
-          el('button', { class: 'ai-chip', text: 'Redact emails & phones', onclick: () => runAgentSafe('Find every email address and phone number in the document and mark redactions over them.') }),
-          el('button', { class: 'ai-chip', text: 'OCR a scan', onclick: () => runAgentSafe('Run OCR on the scanned pages, then tell me what the document says.') }),
-        ] : [
-          el('button', { class: 'ai-chip', text: 'Summarise into a note on p.1', onclick: () => runAgentSafe('Read the document, then add a textbox on page 1 containing a concise summary (title + 3-5 bullet points).') }),
-          el('button', { class: 'ai-chip', text: 'Highlight key terms', onclick: () => runAgentSafe('Find the key terms (dates, amounts, obligations, parties) in this document and highlight them.') }),
-          el('button', { class: 'ai-chip', text: 'Redact emails & phones', onclick: () => runAgentSafe('Find every email address and phone number in the document and mark redactions over them.') }),
-          el('button', { class: 'ai-chip', text: 'Fix the title page', onclick: () => runAgentSafe('Show me the title page text, then replace the title with a corrected, properly capitalised version.') }),
-          el('button', { class: 'ai-chip', text: 'OCR & outline a scan', onclick: () => runAgentSafe('Run OCR on the scanned pages, then give me an outline of the document with page numbers.') }),
-        ]),
-        el('button', {
-          class: 'ai-chip' + (settings.ai.smartContext ? ' on' : ''),
-          text: settings.ai.smartContext ? 'Smart context: on' : 'Smart context: off',
-          title: 'When on, only the pages most relevant to your question are sent to the model.',
-          onclick: () => { settings.ai.smartContext = !settings.ai.smartContext; saveSettings(); renderAIDock(); },
-        }),
-        el('button', {
-          class: 'ai-chip' + (settings.ai.aiVisualContext !== false ? ' on' : ''),
-          text: settings.ai.aiVisualContext !== false ? 'Visual context: on' : 'Visual context: off',
-          title: 'When on, Anna may receive consented page images to identify titles, layout and scanned text.',
-          onclick: () => { settings.ai.aiVisualContext = settings.ai.aiVisualContext === false; saveSettings(); renderAIDock(); },
-        }),
-      ])
-    : el('div', { class: 'ai-actions' }, [
-        el('button', { class: 'ai-chip', text: 'Summarise', onclick: () => summarize() }),
-        state.docs.filter((d) => d.pdf).length > 1
-          ? el('button', { class: 'ai-chip', text: 'Compare all open', onclick: () => summarizeAllDocs() })
-          : el('button', { class: 'ai-chip', text: 'Key points', onclick: () => ask('List the key points of this document as bullets.', 'page') }),
-        el('button', { class: 'ai-chip', text: 'Action items', onclick: () => ask('Extract any action items, deadlines or obligations.', 'page') }),
-        el('button', { class: 'ai-chip', text: 'Extract data', onclick: () => extractData() }),
-        el('button', { class: 'ai-chip', text: 'Translate…', onclick: () => translateDialog() }),
-        el('button', { class: 'ai-chip', text: 'Proofread', onclick: () => proofread() }),
-        el('button', { class: 'ai-chip', text: 'Define terms', onclick: () => ask('List the defined terms in this document with short definitions.', 'page') }),
-        el('button', { class: 'ai-chip', text: 'Contract review', title: 'AI Contract Intelligence: parties, key terms, risk flags.', onclick: () => import('./contract.js').then((m) => m.runContractReview()).catch((e) => toast('Contract review failed: ' + (e.message || e), 'err', 5000)) }),
-        el('button', { class: 'ai-chip', text: 'Outline', title: 'Clickable hierarchical outline of the document.', onclick: () => outline() }),
-        el('button', {
-          class: 'ai-chip',
-          text: 'My Skills',
-          title: 'Reusable, locally stored prompts — run a trusted skill on this document.',
-          onclick: () => import('./app.js').then((m) => m.onMenuAction('ai:skills')).catch((e) => toast('Could not open skills: ' + (e.message || e), 'err', 5000)),
-        }),
-        el('button', {
-          class: 'ai-chip' + (settings.ai.smartContext ? ' on' : ''),
-          text: settings.ai.smartContext ? 'Smart context: on' : 'Smart context: off',
-          title: 'When on, only the pages most relevant to your question are sent to the model.',
-          onclick: () => { settings.ai.smartContext = !settings.ai.smartContext; saveSettings(); renderAIDock(); },
-        }),
-      ]);
-
-  if (mode === 'agent') {
-    input.placeholder = planFirst
-      ? 'Describe the change — “add page numbers”, “make the title blue”, “add a DRAFT watermark”…  (Ctrl+Enter)'
-      : 'Tell the agent what to do — it can read, search, OCR and edit this PDF…  (Ctrl+Enter)';
+  const energyNote = dock.querySelector('.ai-energy-note');
+  if (energyNote) {
+    const n = state.ai.mode === 'agent' ? 3 : 1;
+    energyNote.textContent = annaT(lang, 'energyNote', { n });
   }
-
-  const send = el('button', { class: 'mini-btn primary', text: mode === 'agent' ? 'Plan it' : 'Send' });
-  const row = el('div', { class: 'flex' }, [send, el('span', { class: 'st-grow' }), modeSwitch, mode === 'agent' ? null : scope].filter(Boolean));
-  dock.appendChild(el('div', { class: 'ai-input' }, [quick, input, row]));
-
-  const doSend = () => {
-    const q = input.value.trim();
-    if (!q || state.ai.busy) return;
-    input.value = '';
-    if (mode === 'agent') runAgentSafe(q);
-    else ask(q, scope.value);
-  };
-  send.onclick = doSend;
-  input.onkeydown = (e) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); doSend(); }
-  };
-
-  const cfg = el('button', { class: 'mini-btn', text: aiReady() ? 'Settings' : 'Set up AI' });
-  cfg.onclick = () => configureAI();
-  row.insertBefore(cfg, send);
-
-  host.appendChild(dock);
-  setTimeout(() => input.focus(), 30);
-}
-
-export function pushMessage(role, text, cites) {
-  const m = { role, text, cites: cites || [], id: 'm' + Math.random().toString(36).slice(2, 8) };
-  state.ai.messages.push(m);
-  while (state.ai.messages.length > 40) state.ai.messages.shift();
-  let host = document.querySelector('.ai-msgs');
-  if (!host) { renderAIDock(); host = document.querySelector('.ai-msgs'); }
-  if (!host) return null;
-  const empty = host.querySelector('.empty-state');
-  if (empty) empty.remove();
-  const node = el('div', { class: `msg ${role}`, dataset: { id: m.id }, html: role === 'user' ? escapeHtml(text) : miniMarkdown(text) });
-  host.appendChild(node);
-  host.scrollTop = host.scrollHeight;
-  m.node = node;
-  return node;
-}
-
-export function renderThinking(node, on) {
-  if (!node) return;
-  let t = node.querySelector('.ai-thinking');
-  if (on) {
-    if (!t) {
-      t = el('div', { class: 'ai-thinking', html: '<i></i><i></i><i></i>' }, [el('span', { text: ' Thinking…' })]);
-      node.appendChild(t);
-    }
-  } else if (t) t.remove();
-}
-
-export function renderAnswer(node, text, pages) {
-  if (!node) return;
-  // Answers come straight from provider payloads — coerce before any string
-  // method (part-array content from some gateways must not reach .replace).
-  text = typeof text === 'string' ? text : String(text ?? '');
-  node.innerHTML = miniMarkdown(stripDanglingCitation(text));
-  const cites = parseCitations(text);
-  if (cites.length) {
-    const box = el('div', { class: 'cites' });
-    for (const c of cites) {
-      const chip = el('button', {
-        class: 'cite',
-        text: c.file ? `${c.file.replace(/\.pdf$/i, '')} · p. ${c.page}` : `p. ${c.page}`,
-        title: c.snippet.slice(0, 140),
-      });
-      chip.onclick = () => jumpToCitation(c);
-      box.appendChild(chip);
-    }
-    node.appendChild(box);
+  const storeNote = dock.querySelector('.ai-storage-note');
+  if (storeNote) {
+    const st = window.api?.storageStatus ? window.api.storageStatus() : null;
+    const key = st?.status === 'durable' ? 'storageDurable'
+      : st?.status === 'pending' ? 'storagePending'
+        : 'storageSession';
+    storeNote.textContent = annaT(lang, key);
   }
-  const host = node.closest('.ai-msgs');
-  if (host) host.scrollTop = host.scrollHeight;
-  const m = state.ai.messages[state.ai.messages.length - 1];
-  if (m) m.text = text;
 }
 
-function parseCitations(text) {
-  const out = [];
-  const seen = new Set();
-  const push = (file, page, snippet) => {
-    const key = (file || '') + '|' + page + '|' + snippet.slice(0, 40);
-    if (seen.has(key)) return;
-    seen.add(key);
-    out.push({ file, page, snippet });
-  };
-  // Cross-file: [filename — p.N] / [filename | page N]
-  const reFile = /\[([^\[\]|]+?)\s*(?:—|–|-|\|)\s*p(?:age)?\.?\s*(\d+)\s*\]/gi;
-  let m;
-  while ((m = reFile.exec(text))) push(m[1].trim(), Number(m[2]), m[0]);
-  // Single file: [p.N] / [page N]
-  const re = /\[p(?:age)?\.?\s*(\d+)\]/gi;
-  while ((m = re.exec(text))) {
-    const idx = re.lastIndex;
-    const start = Math.max(0, text.lastIndexOf('\n', idx) + 1);
-    let end = text.indexOf('\n', idx);
-    if (end < 0) end = text.length;
-    push(null, Number(m[1]), text.slice(start, end).trim());
-  }
-  return out;
-}
-
-function stripDanglingCitation(t) {
-  return t.replace(/\[p(?:age)?\.?\s*(\d+)\]/gi, (_, n) => `[p.${n}]`);
-}
-
-async function jumpToCitation(c) {
-  const doc = activeDoc();
-  if (!doc) return;
-  if (c.file) {
-    // Cross-document citation: switch to the matching open tab, then jump.
-    const q = c.file.toLowerCase().replace(/\.pdf$/i, '');
-    const target = state.docs.find((d) => {
-      const n = (d.name || '').toLowerCase().replace(/\.pdf$/i, '');
-      return n === q || n.includes(q) || q.includes(n);
-    });
-    if (target && target.id !== state.activeId) {
-      emit('ai:activateDoc', target.id);
-      await new Promise((r) => setTimeout(r, 700));
-    }
-  }
-  const d2 = activeDoc();
-  if (!d2) return;
-  const i = clamp(c.page - 1, 0, d2.numPages - 1);
-  scrollToPage(i);
-  const rect = await locateSnippet(i, c.snippet);
-  setTimeout(() => {
-    if (rect) flashRect(i, rect);
-    else {
-      const rec = pageEl(i);
-      if (rec) { rec.flash.classList.add('on'); setTimeout(() => rec.flash.classList.remove('on'), 900); }
-    }
-  }, 260);
-}
-
-/** Try to find a snippet of text on a page and return its PDF-space rect. */
-async function locateSnippet(pageIndex, snippet) {
-  if (!snippet) return null;
-  const words = snippet.replace(/[^\w\s]/g, ' ').split(/\s+/).filter((w) => w.length > 3).slice(0, 5);
-  if (words.length < 2) return null;
-  const tc = await getTextContent(pageIndex);
-  if (!tc) return null;
-  let joined = '';
-  const map = [];
-  for (const it of tc.items) {
-    if (!it.str) continue;
-    map.push({ start: joined.length, end: joined.length + it.str.length, item: it });
-    joined += it.str;
-  }
-  const lower = joined.toLowerCase();
-  const needle = words[0].toLowerCase();
-  let at = lower.indexOf(needle);
-  if (at < 0) return null;
-  let hits = 1;
-  let pos = at + needle.length;
-  for (const w of words.slice(1)) {
-    const p = lower.indexOf(w.toLowerCase(), pos);
-    if (p >= 0 && p - pos < 120) { hits++; pos = p + w.length; }
-  }
-  if (hits < 2) return null;
-  const segStart = map.find((m) => m.end > at);
-  const segEnd = map.find((m) => m.end > pos - 1) || segStart;
-  if (!segStart) return null;
-  const a = segStart.item.transform, b = segEnd.item.transform;
-  const size = Math.hypot(a[2], a[3]);
-  return [
-    Math.min(a[4], b[4]),
-    Math.min(a[5], b[5]) - size * 0.2,
-    Math.max(a[4] + (segStart.item.width || 0), b[4] + (segEnd.item.width || 0)),
-    Math.max(a[5], b[5]) + size,
-  ];
-}
+/* ── Message rendering ─────────────────────────────────────────────────────
+   The message list, the answer renderer and the citation chips now live in
+   ai/panel.js together with the rest of the panel, so the whole assistant
+   surface can be restyled or replaced in one place. They are re-exported
+   here because the agent (agent.js), the contract reviewer (contract.js) and
+   the app shell (app.js) all import them from this module. */
+export {
+  pushMessage,
+  renderThinking,
+  renderAnswer,
+  renderMessages,
+  submitQuestion,
+  updatePanelStatus,
+  updateCoverage,
+} from './ai/panel.js';
 
 function renderRewrite(node, before, after) {
   node.innerHTML = `<div style="margin-bottom:8px">${diffHtml(before, after)}</div>`;

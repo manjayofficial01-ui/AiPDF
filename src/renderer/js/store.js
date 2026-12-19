@@ -140,6 +140,12 @@ export const DEFAULT_SETTINGS = {
   // Verified AI editing: the agent proposes a plan and waits for approval
   // instead of mutating the document as it thinks.
   aiPlanFirst: true,
+  // The assistant panel's suggestion chips — the quick actions above the
+  // composer and the context-aware suggested questions — cost vertical space
+  // and some users find them intrusive, so they start hidden. The sparkle
+  // button in the panel header shows them again, and the choice is
+  // remembered across restarts.
+  aiAssistantSuggestions: false,
   recents: [],
 };
 

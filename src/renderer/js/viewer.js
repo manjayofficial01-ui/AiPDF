@@ -108,6 +108,7 @@ export async function loadPdfBytes(bytes, opts = {}) {
     cMapPacked: true,
     standardFontDataUrl: '/v/stdfonts/',
     isEvalSupported: false,
+    enableScripting: false,
     disableAutoFetch: true,
     // Diagnostics hook: test harnesses can raise this to 5 (INFORMATIVE).
     verbosity: window.__aipdfVerbosity || 0,

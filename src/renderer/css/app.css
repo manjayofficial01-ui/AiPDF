@@ -3194,3 +3194,537 @@ body.density-compact .rbtn.large .rlabel { font-size: var(--text-2xs); max-width
   color: var(--text-1); user-select: text;
 }
 
+/* ══ AI Assistant panel (rebuilt) ═══════════════════════════════════════════
+   The panel that replaced the old `.ai-dock` chat box. Every rule uses the
+   Precision Slate design tokens, so light and dark themes, the nine skins and
+   the high-contrast variants all apply without a second palette.
+
+   The class prefix is `.aip-` (AI PDF) so the panel never collides with the
+   legacy `.ai-*` rules that the agent and the contract reviewer still use. */
+
+.aip-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  color: var(--text-1);
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+.aip-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-15);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-raised);
+  flex: none;
+  flex-wrap: wrap;
+}
+.aip-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text-1);
+  min-width: 0;
+  /* The title owns its own row so the mode switch and the actions always
+     fit, even in the narrowest panel. */
+  flex: 1 1 100%;
+  white-space: nowrap;
+}
+.aip-title-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  flex: none;
+}
+.aip-title-mark svg { width: var(--icon-sm); height: var(--icon-sm); }
+.aip-head-actions { display: flex; align-items: center; gap: 2px; flex: none; margin-left: auto; }
+
+.aip-mode {
+  display: inline-flex;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  flex: none;
+}
+.aip-mode-btn {
+  --ctl-h: auto;
+  --ctl-r: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  padding: var(--space-05) var(--space-15);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-05);
+  cursor: pointer;
+}
+.aip-mode-btn + .aip-mode-btn { border-left: 1px solid var(--border-control); }
+.aip-mode-btn.on { background: var(--accent-soft); color: var(--accent-ink); }
+.aip-mode-btn.agent.on { background: var(--warn-soft); color: var(--warn-ink); }
+
+/* ── Document bar ───────────────────────────────────────────────────────── */
+.aip-doc {
+  padding: var(--space-15) var(--space-2) var(--space-1);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-sunken);
+  flex: none;
+}
+.aip-doc-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.aip-doc-name {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--text-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.aip-status { font-size: var(--text-2xs); color: var(--text-3); }
+
+.aip-coverage {
+  --ctl-h: auto;
+  --ctl-r: var(--radius-pill);
+  --ctl-fs: var(--text-2xs);
+  margin-top: var(--space-1);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-05);
+  padding: var(--space-05) var(--space-15);
+  border: 1px solid var(--border-control);
+  background: var(--surface-raised);
+  color: var(--text-2);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  text-align: left;
+}
+.aip-coverage.ok { border-color: var(--ok-line); color: var(--ok-ink); background: var(--ok-soft); }
+.aip-coverage.warn { border-color: var(--warn-line, var(--border-strong)); color: var(--warn-ink); background: var(--warn-soft); }
+.aip-coverage:not(:disabled):hover { border-color: var(--accent); color: var(--accent-ink); }
+
+.aip-coverage-detail {
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-15);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  font-size: var(--text-2xs);
+  color: var(--text-2);
+}
+.aip-cov-list { margin: 0; padding-left: var(--space-3); line-height: 1.6; }
+.aip-cov-note { margin-top: var(--space-1); }
+.aip-cov-note p { margin: 0 0 var(--space-1); color: var(--text-3); }
+
+/* ── Scope bar ──────────────────────────────────────────────────────────── */
+.aip-scope {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--border);
+  flex: none;
+  flex-wrap: wrap;
+}
+.aip-select {
+  height: 26px;
+  max-width: 58%;
+  font-size: var(--text-xs);
+  color: var(--text-1);
+  background: var(--field-bg, var(--surface-raised));
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-05);
+}
+.aip-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-05);
+  font-size: var(--text-2xs);
+  color: var(--text-3);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.aip-toggle input { margin: 0; accent-color: var(--accent-solid); }
+
+/* ── Conversation ───────────────────────────────────────────────────────── */
+.aip-msgs {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.aip-msg {
+  max-width: 100%;
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.aip-msg.user {
+  align-self: flex-end;
+  max-width: 92%;
+  padding: var(--space-15) var(--space-2);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  color: var(--text-1);
+}
+.aip-msg.ai {
+  align-self: stretch;
+  padding: var(--space-15) var(--space-2);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  color: var(--text-1);
+}
+.aip-msg.ai p { margin: 0 0 var(--space-15); }
+.aip-msg.ai p:last-child { margin-bottom: 0; }
+.aip-msg.ai ul, .aip-msg.ai ol { margin: 0 0 var(--space-15); padding-left: var(--space-4); }
+.aip-msg.ai code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  background: var(--panel-3);
+  padding: 0 var(--space-05);
+  border-radius: var(--radius-xs);
+}
+.aip-msg.tool {
+  align-self: flex-start;
+  padding: var(--space-1);
+  background: var(--panel-3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+.aip-tool-name { font-weight: var(--weight-semibold); color: var(--accent-ink); }
+.aip-tool-args { color: var(--text-3); word-break: break-all; }
+.aip-tool-result { margin-top: var(--space-05); white-space: pre-wrap; word-break: break-word; max-height: 140px; overflow: auto; }
+.aip-tool-result.err { color: var(--danger-ink); }
+
+.aip-answer { min-width: 0; }
+
+/* ── Citations ──────────────────────────────────────────────────────────── */
+.aip-cites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-05);
+  margin-top: var(--space-1);
+}
+.aip-cite {
+  --ctl-h: auto;
+  --ctl-r: var(--radius-pill);
+  --ctl-fs: var(--text-2xs);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-05);
+  padding: 1px var(--space-1);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border: 1px solid transparent;
+  font-weight: var(--weight-semibold);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.aip-cite:not(:disabled):hover { border-color: var(--accent); }
+.aip-cite.inline {
+  margin: 0 2px;
+  vertical-align: baseline;
+  font-size: var(--text-2xs);
+  padding: 0 var(--space-05);
+}
+.aip-cite.weak {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+  border-color: var(--warn-line, var(--border-strong));
+}
+.aip-cite.bad {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+  border-color: var(--danger);
+  text-decoration: line-through;
+}
+
+/* ── Answer footer: coverage, verification, actions ─────────────────────── */
+.aip-answer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-05);
+  margin-top: var(--space-1);
+}
+.aip-tag {
+  font-size: var(--text-2xs);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.aip-tag.warn { color: var(--warn-ink); background: var(--warn-soft); border-color: var(--warn-line, var(--border-strong)); }
+
+.aip-warn {
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-15);
+  border: 1px solid var(--warn-line, var(--border-strong));
+  border-left: 3px solid var(--warn);
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  color: var(--text-2);
+  font-size: var(--text-2xs);
+}
+.aip-warn-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-05);
+  font-weight: var(--weight-semibold);
+  color: var(--warn-ink);
+  margin-bottom: var(--space-05);
+}
+.aip-warn-title svg { width: var(--icon-sm); height: var(--icon-sm); }
+.aip-warn-list { margin: 0; padding-left: var(--space-3); line-height: 1.55; }
+
+.aip-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-05);
+  margin-top: var(--space-1);
+  flex-wrap: wrap;
+}
+.aip-act {
+  --ctl-h: 22px;
+  --ctl-r: var(--radius-sm);
+  --ctl-fs: var(--text-2xs);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--border-control);
+  background: var(--surface-raised);
+  color: var(--text-3);
+  cursor: pointer;
+}
+.aip-act.icon { padding: 0 var(--space-05); display: inline-grid; place-items: center; }
+.aip-act:not(:disabled):hover { border-color: var(--accent); color: var(--accent-ink); }
+.aip-act.on { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-soft); }
+
+/* ── Errors ─────────────────────────────────────────────────────────────── */
+.aip-error {
+  padding: var(--space-1) var(--space-15);
+  border: 1px solid var(--danger);
+  border-left: 3px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  color: var(--text-1);
+}
+.aip-error-title { font-weight: var(--weight-semibold); color: var(--danger-ink); }
+.aip-error-text { font-size: var(--text-xs); color: var(--text-2); margin-top: 2px; }
+.aip-error-detail { font-size: var(--text-2xs); color: var(--text-3); margin-top: 2px; }
+
+.aip-thinking {
+  display: flex;
+  align-items: center;
+  gap: var(--space-05);
+  font-size: var(--text-2xs);
+  color: var(--text-3);
+  padding: var(--space-05) 0;
+}
+.aip-thinking i {
+  width: 5px; height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  animation: atelier-bounce .9s var(--ease-in-out) infinite;
+}
+.aip-thinking i:nth-child(2) { animation-delay: .15s; }
+.aip-thinking i:nth-child(3) { animation-delay: .3s; }
+.aip-thinking span { margin-left: var(--space-05); }
+
+/* ── Welcome + suggestions ──────────────────────────────────────────────── */
+.aip-welcome {
+  padding: var(--space-3) var(--space-1);
+  text-align: center;
+  color: var(--text-2);
+}
+.aip-welcome-mark {
+  display: grid;
+  place-items: center;
+  width: 48px; height: 48px;
+  margin: 0 auto var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.aip-welcome-mark svg { width: 24px; height: 24px; }
+.aip-welcome-text { font-size: var(--text-sm); line-height: 1.6; color: var(--text-2); }
+.aip-suggest {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-05);
+  margin-top: var(--space-2);
+  text-align: left;
+}
+.aip-suggest-btn {
+  --ctl-h: auto;
+  --ctl-r: var(--radius-sm);
+  --ctl-fs: var(--text-xs);
+  padding: var(--space-05) var(--space-1);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text-2);
+  text-align: left;
+  cursor: pointer;
+}
+.aip-suggest-btn:not(:disabled):hover { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-softer); }
+/* The block names itself and carries its own close control, so the shortcuts
+   can be dismissed without hunting for the header toggle. The label is set in
+   the same quiet type as the composer's own hint line — a label, not a
+   heading. */
+.aip-suggest-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-05);
+}
+.aip-suggest-label {
+  font-size: var(--text-2xs);
+  color: var(--text-4);
+}
+.aip-suggest-close { margin-left: auto; }
+
+/* ── Composer ───────────────────────────────────────────────────────────── */
+.aip-composer-wrap {
+  border-top: 1px solid var(--border);
+  padding: var(--space-15) var(--space-2) var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  background: var(--surface-raised);
+  flex: none;
+}
+.aip-quick { display: flex; flex-wrap: wrap; gap: var(--space-05); position: relative; padding-right: 24px; }
+/* The close control sits in the corner of the row, so it never forces the
+   chips onto an extra line of their own. The extra specificity is needed:
+   premium.css loads after this file and sets `.icon-btn { position: relative }`
+   for the hover halo, which would otherwise win the cascade. */
+.aip-quick .aip-quick-close.icon-btn { position: absolute; top: 0; right: 0; width: 24px; }
+/* `hidden` must beat the layout rules above — the UA `[hidden]` rule loses to
+   any class that sets `display`, so the panel states it explicitly. */
+.aip-panel [hidden] { display: none !important; }
+.aip-chip {
+  --ctl-h: auto;
+  --ctl-r: var(--radius-pill);
+  --ctl-fs: var(--text-2xs);
+  padding: var(--space-05) var(--space-1);
+  border: 1px solid var(--border-control);
+  background: var(--tool, var(--surface-sunken));
+  color: var(--text-2);
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.aip-chip:not(:disabled):hover { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-softer); }
+.aip-chip.on { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-soft); }
+.aip-chip[data-energy-label]::after {
+  content: attr(data-energy-label);
+  flex: 0 0 auto;
+  margin-left: var(--space-1);
+  padding: 0 var(--space-05);
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.aip-composer {
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  max-height: 160px;
+  resize: vertical;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.aip-progress {
+  font-size: var(--text-2xs);
+  color: var(--text-3);
+  min-height: 14px;
+}
+.aip-composer-row { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; }
+.aip-hint {
+  font-size: var(--text-2xs);
+  color: var(--text-4);
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+
+/* ── Source sheet ───────────────────────────────────────────────────────── */
+.aip-sheet-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-menu, 60);
+  background: rgba(10, 18, 32, .42);
+  display: grid;
+  place-items: center;
+  padding: var(--space-3);
+}
+.aip-sheet {
+  width: min(520px, 100%);
+  max-height: 70vh;
+  overflow: auto;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--space-2);
+  box-shadow: 0 18px 48px rgba(8, 16, 30, .28);
+}
+.aip-sheet-title { font-size: var(--text-sm); font-weight: var(--weight-semibold); margin-bottom: var(--space-1); }
+.aip-sheet-empty { font-size: var(--text-xs); color: var(--text-3); }
+.aip-sheet-row {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: var(--space-1);
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+  padding: var(--space-05) var(--space-1);
+  border: none;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  font-size: var(--text-2xs);
+}
+.aip-sheet-row:hover { background: var(--accent-softer); }
+.aip-sheet-id { font-family: var(--font-mono); color: var(--accent-ink); font-weight: var(--weight-semibold); }
+.aip-sheet-page { color: var(--text-3); white-space: nowrap; }
+.aip-sheet-text { color: var(--text-2); overflow-wrap: anywhere; }
+
+/* ── Resize handle ──────────────────────────────────────────────────────── */
+.aip-resize {
+  position: absolute;
+  left: -3px;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+  z-index: 5;
+  background: transparent;
+}
+.aip-resize:hover, .aip-resize:focus-visible { background: var(--accent-line); }
+.context { position: relative; }
+
+/* ── Reduced motion ─────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .aip-thinking i { animation: none; }
+}
+

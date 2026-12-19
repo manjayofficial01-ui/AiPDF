@@ -74,6 +74,7 @@ async function renderFirstPage(bytes, width) {
     cMapPacked: true,
     standardFontDataUrl: '/v/stdfonts/',
     isEvalSupported: false,
+    enableScripting: false,
     verbosity: 0,
   });
   const pdf = await task.promise;

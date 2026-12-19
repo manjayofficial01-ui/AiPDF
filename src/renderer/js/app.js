@@ -19,7 +19,7 @@ import { runSearch, nextMatch, prevMatch, clearHighlights } from './search.js';
 import { loadFormFields, renderFormFields, startFieldPlacement, exportFormData, importFormData, resetForm } from './forms.js';
 import { watermarkDialog, headerFooterDialog, batesDialog, signatureDialog } from './stamps.js';
 import { deletePages, rotatePages, extractPages, insertBlankAt, insertFromPdfAt, mergeDocuments, splitDocument, splitByBookmarks, splitByBlankPages, duplicatePages, reversePages, replacePageAt, cropPages, undoStructure, redoStructure, reloadDocFromBytes } from './pages.js';
-import { initAI, aiStatusLabel, aiReady, renderAIDock, configureAI, ask, summarize, translate, proofread, rewrite, openAIDock, extractData, outline as aiOutline, aiSelfTest } from './ai.js';
+import { initAI, aiStatusLabel, aiReady, renderAIDock, refreshAnnaDockNotes, configureAI, ask, summarize, translate, proofread, rewrite, openAIDock, extractData, outline as aiOutline, aiSelfTest } from './ai.js';
 import { initImageEdit } from './image-edit.js';
 import { openSmartRedact } from './smartredact.js';
 import { runContractReview } from './contract.js';
@@ -99,6 +99,25 @@ async function boot() {
   // Follow the OS while the user has not picked an explicit theme.
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     if ((settings.theme || 'system') === 'system') applyTheme();
+  });
+  // Anna host theme/locale (AC-016): the host owns light/dark while the user
+  // has not picked an explicit theme in this app. The shim dispatches these
+  // events from anna.onThemeChange / anna.onLocaleChange.
+  window.addEventListener('aipdf:host-theme', (ev) => {
+    const theme = ev && ev.detail && ev.detail.theme;
+    if (theme !== 'light' && theme !== 'dark') return;
+    if ((settings.theme || 'system') !== 'system') return;
+    document.documentElement.dataset.theme = theme;
+    document.body.classList.toggle('dark', theme === 'dark');
+    state.view.dark = theme === 'dark';
+    emit('view');
+  });
+  window.addEventListener('aipdf:host-locale', (ev) => {
+    window.AIPDF_LANG = String((ev && ev.detail && ev.detail.lang) || 'en');
+    refreshAnnaDockNotes();
+  });
+  window.addEventListener('aipdf:storage', () => {
+    refreshAnnaDockNotes();
   });
   V.initViewer();
   initTools();
@@ -254,7 +273,7 @@ async function boot() {
     if (!d) return { error: 'no active doc' };
     const bytes = await buildPdf(d);
     if (!bytes || !bytes.length) return { error: 'buildPdf produced no bytes' };
-    const pdf = await V.pdfjs.getDocument({ data: bytes.slice(0), isEvalSupported: false }).promise;
+    const pdf = await V.pdfjs.getDocument({ data: bytes.slice(0), isEvalSupported: false, enableScripting: false }).promise;
     try {
       const page = await pdf.getPage(pageIndex + 1);
       const tc = await page.getTextContent();
@@ -2522,7 +2541,7 @@ async function compareDocuments() {
 export async function extractTextFromBytes(bytes) {
   const pdfjsLib = await import('/v/pdf.min.mjs');
   pdfjsLib.GlobalWorkerOptions.workerSrc = '/v/pdf.worker.min.mjs';
-  const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0), useSystemFonts: false }).promise;
+  const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0), useSystemFonts: false, isEvalSupported: false, enableScripting: false }).promise;
   const out = [];
   for (let i = 1; i <= pdf.numPages; i++) {
     const tc = await (await pdf.getPage(i)).getTextContent();
@@ -2545,7 +2564,7 @@ export async function countInkPixels(bytes, pageIndex, rect, rgb, { tolerance = 
   if (typeof document === 'undefined' || !Array.isArray(rect) || !Array.isArray(rgb)) return 0;
   const pdfjsLib = await import('/v/pdf.min.mjs');
   pdfjsLib.GlobalWorkerOptions.workerSrc = '/v/pdf.worker.min.mjs';
-  const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0), useSystemFonts: false }).promise;
+  const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0), useSystemFonts: false, isEvalSupported: false, enableScripting: false }).promise;
   try {
     const page = await pdf.getPage(pageIndex + 1);
     const viewport = page.getViewport({ scale });
@@ -3730,7 +3749,7 @@ export async function verifyTextEditsInBytes(doc, bytes) {
   try {
     const pdfjsLib = await import('/v/pdf.min.mjs');
     pdfjsLib.GlobalWorkerOptions.workerSrc = '/v/pdf.worker.min.mjs';
-    const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0), useSystemFonts: false }).promise;
+    const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0), useSystemFonts: false, isEvalSupported: false, enableScripting: false }).promise;
     const indices = wanted || Array.from({ length: pdf.numPages }, (_, i) => i);
     for (const p of indices) {
       if (p >= pdf.numPages) continue;

@@ -319,7 +319,7 @@ async function waitFor(sessionId, expression, label, timeoutMs = 20000) {
   }
   const diagnostic = await evaluate(sessionId, `(() => {
     const state = window.__aipdfState;
-    const last = Array.from(document.querySelectorAll('.msg.ai')).at(-1);
+    const last = Array.from(document.querySelectorAll('.aip-msg.ai')).at(-1);
     const frame = document.getElementById('app')?.getBoundingClientRect();
     return JSON.stringify({ busy: state?.ai?.busy, provider: window.__aipdfSettings?.ai?.provider,
       baseUrl: window.__aipdfSettings?.ai?.baseUrl, lastMessage: last?.innerText || '',
@@ -330,7 +330,7 @@ async function waitFor(sessionId, expression, label, timeoutMs = 20000) {
 }
 async function locate(sessionId, selector, text = null, last = false) {
   return evaluate(sessionId, `(() => {
-    const root = ${last ? `Array.from(document.querySelectorAll('.msg.ai')).at(-1)` : 'document'};
+    const root = ${last ? `Array.from(document.querySelectorAll('.aip-msg.ai')).at(-1)` : 'document'};
     if (!root) return null;
     const nodes = Array.from(root.querySelectorAll(${JSON.stringify(selector)}));
     const el = ${text == null ? (last ? 'nodes.at(-1)' : 'nodes[0]') : `nodes.filter((node) => node.textContent.trim() === ${JSON.stringify(text)})${last ? '.at(-1)' : '[0]'}`};
@@ -360,7 +360,7 @@ async function click(sessionId, selector, text = null, last = false) {
     const hostView = await evaluate(sessionId, `({ w: innerWidth, h: innerHeight })`, false).catch(() => null);
     if (hostView && (point.x < 0 || point.y < 0 || point.x > hostView.w || point.y > hostView.h)) {
       const clicked = await evaluate(sessionId, `(() => {
-        const root = ${last ? `Array.from(document.querySelectorAll('.msg.ai')).at(-1)` : 'document'};
+        const root = ${last ? `Array.from(document.querySelectorAll('.aip-msg.ai')).at(-1)` : 'document'};
         if (!root) return false;
         const nodes = Array.from(root.querySelectorAll(${JSON.stringify(selector)}));
         const el = ${text == null ? (last ? 'nodes.at(-1)' : 'nodes[0]') : `nodes.filter((node) => node.textContent.trim() === ${JSON.stringify(text)})${last ? '.at(-1)' : '[0]'}`};
@@ -537,8 +537,8 @@ async function inspectSavedPdf(file) {
 async function responsiveEvidence(sessionId, width, height) {
   return evaluate(sessionId, `(() => {
     const selectors = ['[data-act="file:open"]', '[data-act="file:save"]', '[data-act="edit:undo"]',
-      '[data-act="edit:redo"]', '[data-act="view:ai"]', '.ai-mode-btn.agent',
-      '.ai-input .mini-btn.primary', '#zpOut', '#zpIn'];
+      '[data-act="edit:redo"]', '[data-act="view:ai"]', '.aip-mode-btn.agent',
+      '.aip-send', '#zpOut', '#zpIn'];
     const controls = selectors.map((selector) => {
       const el = document.querySelector(selector);
       if (!el) return { selector, present: false, visible: false, inside: false };
@@ -549,7 +549,7 @@ async function responsiveEvidence(sessionId, width, height) {
       return { selector, present: true, visible,
         inside: rect.left >= -1 && rect.top >= -1 && rect.right <= innerWidth + 1 && rect.bottom <= innerHeight + 1 };
     });
-    const input = document.querySelector('.ai-input');
+    const input = document.querySelector('.aip-composer');
     return { width: innerWidth, height: innerHeight, controls,
       noHorizontalOverflow: document.documentElement.scrollWidth <= innerWidth + 1 && document.body.scrollWidth <= innerWidth + 1,
       inputFits: !!input && input.scrollWidth <= input.clientWidth + 1 };
@@ -730,7 +730,7 @@ async function main() {
   const frameEval = async (expression) => evaluate(top.sessionId, expression);
   const frameClick = async (selector, text = null, last = false) => {
     const point = await frameEval(`(() => {
-      const root = ${last ? `Array.from(document.querySelectorAll('.msg.ai')).at(-1)` : 'document'};
+      const root = ${last ? `Array.from(document.querySelectorAll('.aip-msg.ai')).at(-1)` : 'document'};
       if (!root) return null;
       const nodes = Array.from(root.querySelectorAll(${JSON.stringify(selector)}));
       const el = ${text == null ? (last ? 'nodes.at(-1)' : 'nodes[0]') : `nodes.filter((node) => node.textContent.trim() === ${JSON.stringify(text)})${last ? '.at(-1)' : '[0]'}`};
@@ -788,10 +788,10 @@ async function main() {
   check('real upload opens the canonical three-page PDF with native title text', opened.pages === 3 && nativeTitle);
 
   await click(sessionId, '[data-act="view:ai"]');
-  await waitFor(sessionId, `!!document.querySelector('.ai-dock')`, 'AI dock');
-  await evaluate(sessionId, `(() => { const select = document.querySelector('.ai-input select'); if (!select) return false; select.value = 'doc'; select.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-  await fill(sessionId, '.ai-input textarea', 'E2E summary request: give a concise overview with page citations.');
-  await click(sessionId, '.ai-input .mini-btn.primary');
+  await waitFor(sessionId, `!!document.querySelector('.aip-panel')`, 'AI dock');
+  await evaluate(sessionId, `(() => { const select = document.querySelector('.aip-select'); if (!select) return false; select.value = 'document'; select.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+  await fill(sessionId, '.aip-composer', 'E2E summary request: give a concise overview with page citations.');
+  await click(sessionId, '.aip-send');
   await waitFor(sessionId, `!!document.querySelector('.modal')`, 'AI egress consent');
   // Round-2 review P1: with the Anna host model selected there is no personal
   // API key, so the consent copy must not claim one is sent.
@@ -805,17 +805,21 @@ async function main() {
     /Anna's app runtime/i.test(consentText) && /no third-party AI endpoint/i.test(consentText)
       && /no Authorization header/i.test(consentText), safeText(consentText).slice(-240));
   await click(sessionId, '.modal-foot button', 'Allow this session');
-  await waitFor(sessionId, `(() => { const last = Array.from(document.querySelectorAll('.msg.ai')).at(-1); return !!last && last.textContent.includes(${JSON.stringify(SUMMARY)}) && !window.__aipdfState.ai.busy; })()`, 'deterministic summary answer');
+  await waitFor(sessionId, `(() => { const last = Array.from(document.querySelectorAll('.aip-msg.ai')).at(-1); return !!last && last.textContent.includes(${JSON.stringify(SUMMARY)}) && !window.__aipdfState.ai.busy; })()`, 'deterministic summary answer');
   check('summary Q&A receives the deterministic mock answer with page citations', true);
   await waitFor(sessionId, `document.querySelectorAll('.ai-followups .ai-chip').length === 3`, 'deterministic follow-up suggestions');
   check('summary answer renders three deterministic follow-up suggestions', true);
 
   // AC-010 / AC-012: every Energy-deducting quick action names its estimated
   // cost before it can be clicked, and the dock states where state really lives.
+  // The chips start hidden — the panel's own toggle brings them back — so the
+  // toggle is exercised here before the badges are read.
+  await evaluate(sessionId, `(() => { const t = document.querySelector('.aip-suggest-toggle'); if (!t) return false; if (t.getAttribute('aria-pressed') !== 'true') t.click(); return true; })()`);
+  await waitFor(sessionId, `!!document.querySelector('.aip-quick .aip-chip[data-energy]:not([hidden])')`, 'visible Energy badges');
   const energyUi = JSON.parse(await evaluate(sessionId, `(() => {
-    const chips = Array.from(document.querySelectorAll('.ai-actions .ai-chip[data-energy]'));
-    const note = document.querySelector('.ai-anna-note .ai-energy-note');
-    const store = document.querySelector('.ai-anna-note .ai-storage-note');
+    const chips = Array.from(document.querySelectorAll('.aip-quick .aip-chip[data-energy]'));
+    const note = document.querySelector('.aip-hint .ai-energy-note');
+    const store = document.querySelector('.aip-hint .ai-storage-note');
     const first = chips[0];
     return JSON.stringify({
       chips: chips.length,
@@ -827,7 +831,7 @@ async function main() {
     });
   })()`));
   check('every AI quick action shows its Energy estimate before it can be clicked',
-    energyUi.chips >= 8 && energyUi.labelled && /Energy/.test(energyUi.badge)
+    energyUi.chips >= 4 && energyUi.labelled && /Energy/.test(energyUi.badge)
       && /Estimated cost: 1 Energy/.test(energyUi.note), safeText(JSON.stringify(energyUi)));
   check('AI dock states truthful storage status on Anna',
     /Anna account|session only/i.test(energyUi.store), energyUi.store);
@@ -891,28 +895,28 @@ async function main() {
     credentialPanel);
   await waitFor(sessionId, `!document.querySelector('.modal')`, 'AI settings modal closed');
 
-  await click(sessionId, '.ai-mode-btn.agent');
+  await click(sessionId, '.aip-mode-btn.agent');
   const beforeNumbers = fingerprint(await modelSummary(sessionId));
-  await click(sessionId, '.ai-chip', 'Add page numbers');
-  await waitFor(sessionId, `!!Array.from(document.querySelectorAll('.msg.ai')).at(-1)?.querySelector('.plan-head')`, 'page-number plan');
+  await click(sessionId, '.aip-chip', 'Add page numbers');
+  await waitFor(sessionId, `!!Array.from(document.querySelectorAll('.aip-msg.ai')).at(-1)?.querySelector('.plan-head')`, 'page-number plan');
   const pendingNumbers = await modelSummary(sessionId);
   check('page-number plan appears without changing the document', fingerprint(pendingNumbers) === beforeNumbers);
   await click(sessionId, '.plan-actions .mini-btn.primary', null, true);
-  await waitFor(sessionId, `!!Array.from(document.querySelectorAll('.msg.ai')).at(-1)?.querySelector('.plan-verdict.pass')`, 'page-number approval verification');
+  await waitFor(sessionId, `!!Array.from(document.querySelectorAll('.aip-msg.ai')).at(-1)?.querySelector('.plan-verdict.pass')`, 'page-number approval verification');
   const afterNumbers = await modelSummary(sessionId);
   check('approved page-number plan writes exactly one number per page', numbersMatch(afterNumbers), 'numbers=3');
 
   const beforeReject = fingerprint(await modelSummary(sessionId));
-  await click(sessionId, '.ai-chip', 'Make the title blue');
+  await click(sessionId, '.aip-chip', 'Make the title blue');
   await waitFor(sessionId, `(() => {
-    const last = Array.from(document.querySelectorAll('.msg.ai')).at(-1);
-    return !!last && !last.querySelector('.ai-thinking') && !!last.querySelector('.plan-head')
+    const last = Array.from(document.querySelectorAll('.aip-msg.ai')).at(-1);
+    return !!last && !last.querySelector('.aip-thinking') && !!last.querySelector('.plan-head')
       && /Recolour only the exact native title/i.test(last.textContent || '');
   })()`, 'title-color plan');
   const pendingColor = await modelSummary(sessionId);
   check('title-color plan appears without changing the document', fingerprint(pendingColor) === beforeReject);
   const cancelDiagnostic = await evaluate(sessionId, `(() => {
-    const root = Array.from(document.querySelectorAll('.msg.ai')).at(-1);
+    const root = Array.from(document.querySelectorAll('.aip-msg.ai')).at(-1);
     const button = Array.from(root.querySelectorAll('.plan-actions .mini-btn')).find(function (item) {
       return item.textContent.trim() === 'Cancel — change nothing';
     });
@@ -925,17 +929,17 @@ async function main() {
   check('title-color cancel control is visible before rejection', JSON.parse(cancelDiagnostic).present
     && !JSON.parse(cancelDiagnostic).disabled && JSON.parse(cancelDiagnostic).width > 0, cancelDiagnostic);
   await click(sessionId, '.plan-actions .mini-btn', 'Cancel — change nothing', true);
-  await waitFor(sessionId, `!!Array.from(document.querySelectorAll('.msg.ai')).at(-1)?.querySelector('.plan-cancelled')`, 'title-color rejection');
+  await waitFor(sessionId, `!!Array.from(document.querySelectorAll('.aip-msg.ai')).at(-1)?.querySelector('.plan-cancelled')`, 'title-color rejection');
   check('rejecting the title-color plan leaves the document unchanged', fingerprint(await modelSummary(sessionId)) === beforeReject);
 
-  await click(sessionId, '.ai-chip', 'Make the title blue');
+  await click(sessionId, '.aip-chip', 'Make the title blue');
   await waitFor(sessionId, `(() => {
-    const last = Array.from(document.querySelectorAll('.msg.ai')).at(-1);
-    return !!last && !last.querySelector('.ai-thinking') && !!last.querySelector('.plan-head')
+    const last = Array.from(document.querySelectorAll('.aip-msg.ai')).at(-1);
+    return !!last && !last.querySelector('.aip-thinking') && !!last.querySelector('.plan-head')
       && /Recolour only the exact native title/i.test(last.textContent || '');
   })()`, 'second title-color plan');
   await click(sessionId, '.plan-actions .mini-btn.primary', null, true);
-  await waitFor(sessionId, `!!Array.from(document.querySelectorAll('.msg.ai')).at(-1)?.querySelector('.plan-verdict.pass')`, 'title-color approval verification');
+  await waitFor(sessionId, `!!Array.from(document.querySelectorAll('.aip-msg.ai')).at(-1)?.querySelector('.plan-verdict.pass')`, 'title-color approval verification');
   const afterColor = await modelSummary(sessionId);
   check('approved exact title-color plan changes only the title color', titleColorMatches(afterColor) && numbersMatch(afterColor), 'color=#1d4ed8');
 
@@ -1017,7 +1021,7 @@ async function main() {
     && reopened.numbers.every((count) => count === 1) && reopened.wrongNumbers.every((count) => count === 0));
 
   await click(sessionId, '[data-act="view:ai"]');
-  await waitFor(sessionId, `!!document.querySelector('.ai-dock')`, 'AI controls for responsive checks');
+  await waitFor(sessionId, `!!document.querySelector('.aip-panel')`, 'AI controls for responsive checks');
   for (const [width, height] of [[1000, 600], [1092, 614]]) {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 1000, deviceScaleFactor: 1, mobile: false }, top.sessionId);
     await evaluate(top.sessionId, `(() => {
@@ -1056,3 +1060,4 @@ try {
     process.exitCode = 1;
   }
 }
+

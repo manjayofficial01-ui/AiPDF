@@ -186,6 +186,51 @@ export async function contextFor(scope, question = '') {
 
 /* ── Provider call ──────────────────────────────────────────────────────── */
 
+/** API roots for well-known OpenAI-compatible hosts, used when the user
+ *  pasted only the host (or a partial path such as api.groq.com/openai). */
+const KNOWN_API_ROOTS = {
+  'api.openai.com': '/v1',
+  'openrouter.ai': '/api/v1',
+  'api.groq.com': '/openai/v1',
+  'api.together.xyz': '/v1',
+  'api.deepseek.com': '/v1',
+  'api.mistral.ai': '/v1',
+  'api.x.ai': '/v1',
+  'api.anthropic.com': '/v1',
+};
+
+/**
+ * Normalise a user-entered OpenAI-compatible base URL into the API root.
+ * Real-world input is messy: people paste the full chat endpoint
+ * (…/v1/chat/completions), the models URL (…/v1/models), a bare host
+ * (https://api.openai.com) or a partial path (https://api.groq.com/openai).
+ * Without this, every request went to /chat/completions/chat/completions or
+ * /models on the origin and the provider answered 404 — which surfaced as
+ * "Fetch models" failing or the model list coming back empty.
+ */
+export function normalizeBaseUrl(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) s = 'https://' + s;
+  let u;
+  try { u = new URL(s); } catch { return String(raw || '').trim().replace(/\/+$/, ''); }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return String(raw || '').trim().replace(/\/+$/, '');
+  // Drop query/fragment (they are not part of the path we append to).
+  u.search = '';
+  u.hash = '';
+  let p = u.pathname.replace(/\/+$/, '');
+  // Strip a pasted endpoint suffix so the base is the API root.
+  const ENDPOINT = /\/(chat\/completions|completions|responses|models|embeddings|api\/tags|api\/chat|api\/generate)$/i;
+  for (let guard = 0; guard < 4 && ENDPOINT.test(p); guard++) p = p.replace(ENDPOINT, '');
+  p = p.replace(/\/+$/, '');
+  const host = u.hostname.toLowerCase();
+  const known = KNOWN_API_ROOTS[host];
+  if (known && (!p || known.startsWith(p + '/'))) p = known;
+  else if (!p) p = '/v1'; // bare host — OpenAI-compatible servers serve under /v1
+  u.pathname = p;
+  return u.toString().replace(/\/+$/, '');
+}
+
 /** Normalised base URL (no trailing slash). */
 function aiBase(cfg = settings.ai) {
   const a = cfg || {};
@@ -193,7 +238,7 @@ function aiBase(cfg = settings.ai) {
   // web-app URL). Without this, GET /models went to the wrong address and the
   // fetched catalogue came back empty or partial.
   if (isGemini(a)) return geminiBase(a);
-  return (a.baseUrl || 'https://api.openai.com/v1').replace(/\/+$/, '');
+  return normalizeBaseUrl(a.baseUrl) || 'https://api.openai.com/v1';
 }
 
 /** Build an endpoint URL under the configured base (e.g. 'chat/completions'). */
@@ -214,7 +259,7 @@ function headers(cfg = settings.ai) {
     if (!c || c.enabled === false || !c.name) continue;
     h[String(c.name).trim()] = String(c.value ?? '');
   }
-  const key = a.apiKey;
+  const key = String(a.apiKey || '').trim(); // pasted keys often carry a trailing newline
   const mode = a.authMode || 'bearer';
   // Ollama and LM Studio are local servers that need no key: when one of them
   // is the selected provider, never attach an auth header.
@@ -309,20 +354,30 @@ export async function callAI(messages, onDelta) {
 }
 
 /** Parse an OpenAI-compatible /models response into a sorted id list.
- *  Gemini lists arrive as { models: [{ name: 'models/…', supportedGenerationMethods }] } —
- *  strip the prefix and keep only generateContent-capable entries. */
+ *  Handles every list shape seen in the wild: OpenAI `{data:[{id}]}`,
+ *  Together/Fireworks bare arrays, llama.cpp `{models:[{name, model}]}`,
+ *  Ollama `/api/tags`, and Gemini `{ models: [{ name: 'models/…', supportedGenerationMethods }] }` —
+ *  the Gemini prefix is stripped and only generateContent-capable entries kept. */
 export function parseModelList(json) {
-  const raw = Array.isArray(json?.data) ? json.data : Array.isArray(json?.models) ? json.models : [];
+  const raw = Array.isArray(json) ? json
+    : Array.isArray(json?.data) ? json.data
+    : Array.isArray(json?.models) ? json.models
+    : Array.isArray(json?.result) ? json.result
+    : [];
   const ids = raw
     .map((m) => {
       if (typeof m === 'string') return m;
+      if (!m || typeof m !== 'object') return '';
       // Google lists embedding/tts models on the same endpoint; keep only the
       // ones that can answer a generateContent call.
-      if (m && Array.isArray(m.supportedGenerationMethods) && !m.supportedGenerationMethods.includes('generateContent')) return '';
-      return (m && (m.id || m.name)) || '';
+      if (Array.isArray(m.supportedGenerationMethods) && !m.supportedGenerationMethods.includes('generateContent')) return '';
+      // `id` is the API identifier; fall back to `model`/`slug` before `name`
+      // because some servers use `name` as a human display label.
+      return m.id || m.model || m.slug || m.name || '';
     })
     .filter(Boolean)
-    .map((s) => String(s).replace(/^models\//, ''));
+    .map((s) => String(s).trim().replace(/^models\//, ''))
+    .filter(Boolean);
   // Dedupe: a paged catalogue can repeat an entry across pages.
   return [...new Set(ids)].sort((a, b) => a.localeCompare(b));
 }
@@ -347,10 +402,12 @@ export async function fetchModels(cfg = settings.ai) {
           u.searchParams.set('pageSize', '1000');
           if (token) u.searchParams.set('pageToken', token);
         }
-        const r = await fetch(u.toString(), { method: 'GET', headers: hdrs });
+        const r = await fetch(u.toString(), { method: 'GET', headers: hdrs, signal: AbortSignal.timeout(20000) });
         const t = await r.text();
         if (!r.ok) { res = { ok: false, status: r.status, error: t.slice(0, 300) }; break; }
-        const json = JSON.parse(t);
+        if (looksLikeHtml(t)) { res = { ok: false, status: r.status, error: t.slice(0, 300) }; break; }
+        let json;
+        try { json = JSON.parse(t.replace(/^\uFEFF/, '')); } catch { res = { ok: false, status: r.status, error: t.slice(0, 300) }; break; }
         all.push(...parseModelList(json));
         token = json.nextPageToken || json.next_page_token || '';
         if (!token) { res = { ok: true, models: [...new Set(all)].sort((a, b) => a.localeCompare(b)) }; break; }
@@ -398,7 +455,13 @@ async function testConnection(cfg) {
  *  instead of (or alongside) the OpenAI-compatible surface. */
 export function isGemini(cfg = settings.ai) {
   const a = cfg || {};
-  return a.provider === 'gemini' || /generativelanguage\.googleapis\.com/i.test(a.baseUrl || '');
+  if (a.provider === 'gemini') return true;
+  const u = String(a.baseUrl || '');
+  // Gemini's OpenAI-compatible surface (…/v1beta/openai) speaks the OpenAI
+  // protocol, so it must go through the /models + /chat/completions path, not
+  // the native :generateContent endpoint (which 404s under /openai).
+  if (/\/openai\/?$/i.test(u)) return false;
+  return /generativelanguage\.googleapis\.com/i.test(u);
 }
 
 /** Anna's host completion bridge has no provider-specific model selector. */
@@ -538,7 +601,18 @@ export function describeHttpFailure(status, body, url) {
       + 'or the API key was rejected. For Google Gemini use Base URL '
       + 'https://generativelanguage.googleapis.com/v1beta with a model such as gemini-2.5-flash.';
   }
-  return raw.slice(0, 240) || (status ? `AI request failed (HTTP ${status})` : 'AI request failed');
+  // Providers put the useful sentence inside a JSON envelope
+  // ({"error":{"message":"Incorrect API key…"}}); show that instead of the raw JSON.
+  let msg = raw;
+  try {
+    const j = JSON.parse(raw);
+    const e = j && j.error;
+    msg = (typeof e === 'string' ? e : e && e.message) || j?.message || j?.detail || raw;
+    if (typeof msg !== 'string') msg = raw;
+  } catch { /* plain text body */ }
+  msg = String(msg || '').trim();
+  if (!msg) return status ? `AI request failed (HTTP ${status})` : 'AI request failed';
+  return `${msg.slice(0, 240)}${status ? ` (HTTP ${status})` : ''}`;
 }
 
 /** POST any provider body through the main-process proxy; returns raw JSON. */
@@ -1458,7 +1532,7 @@ export async function configureAI(firstTime = false) {
         a.provider = (p && p.provider) || 'custom';
         a.baseUrl = url.value.trim();
         a.model = model.value.trim();
-        a.apiKey = key.value;
+        a.apiKey = key.value.trim(); // pasted keys often carry a trailing space/newline
         a.authMode = authMode.value;
         a.authHeaderName = authName.value.trim();
         a.temperature = Number(temp.value);
@@ -1488,6 +1562,13 @@ export async function configureAI(firstTime = false) {
 
       preset.onchange = () => {
         const p = presets[Number(preset.value)];
+        if (p.provider === 'custom') {
+          // Switching to the Custom preset labels whatever the user already
+          // typed — it must not overwrite the endpoint with a stale snapshot.
+          sync();
+          syncCredentialBlock();
+          return;
+        }
         url.value = p.baseUrl || '';
         model.value = p.model || '';
         if (p.authMode) authMode.value = p.authMode;
@@ -1509,15 +1590,26 @@ export async function configureAI(firstTime = false) {
 
       fetchBtn.onclick = async () => {
         sync();
+        if (!a.baseUrl) {
+          status.textContent = 'Enter the provider Base URL first (for example https://api.openai.com/v1).';
+          return;
+        }
         fetchBtn.disabled = true;
-        status.textContent = 'Fetching models…';
-        const res = await fetchModels(a);
-        if (res.ok) {
-          renderModelBox(res.models || []);
-          status.textContent = `Found ${res.models.length} model${res.models.length === 1 ? '' : 's'}.`;
-          if (!model.value && res.models[0]) { model.value = res.models[0]; sync(); highlightModel(); }
+        const target = endpoint('models', a);
+        status.textContent = `Fetching models from ${target}…`;
+        let res;
+        try { res = await fetchModels(a); } catch (e) { res = { ok: false, error: String(e?.message || e) }; }
+        if (res && res.ok) {
+          const list = Array.isArray(res.models) ? res.models : [];
+          renderModelBox(list);
+          if (!list.length) {
+            status.textContent = `The provider answered (${target}) but listed no models. Check the API key's permissions or type the model id manually.`;
+          } else {
+            status.textContent = `Found ${list.length} model${list.length === 1 ? '' : 's'}.`;
+            if (!model.value && list[0]) { model.value = list[0]; sync(); highlightModel(); }
+          }
         } else {
-          status.textContent = 'Fetch failed: ' + (res.error || res.status || 'unknown');
+          status.textContent = 'Fetch failed: ' + describeHttpFailure(res?.status, res?.error || 'unknown error', target);
         }
         fetchBtn.disabled = false;
       };
@@ -1570,9 +1662,23 @@ export function aiSelfTest() {
       chat: endpoint('chat/completions', { baseUrl: 'https://api.openai.com/v1/' }),
       models: endpoint('models', { baseUrl: 'https://api.openai.com/v1/' }),
       geminiModels: endpoint('models', { provider: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com' }),
+      // Messy base URLs users actually paste must still resolve to the API root.
+      bareHostModels: endpoint('models', { baseUrl: 'https://api.openai.com' }),
+      pastedChatModels: endpoint('models', { baseUrl: 'https://api.openai.com/v1/chat/completions' }),
+      pastedModelsModels: endpoint('models', { baseUrl: 'https://api.openai.com/v1/models' }),
+      partialGroqModels: endpoint('models', { baseUrl: 'https://api.groq.com/openai' }),
+      bareOpenRouterModels: endpoint('models', { baseUrl: 'https://openrouter.ai' }),
+      localBareModels: endpoint('models', { baseUrl: 'http://localhost:11434' }),
+      geminiOpenaiCompatModels: endpoint('models', { provider: 'custom', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai' }),
+      customPathModels: endpoint('models', { baseUrl: 'https://my.gateway.example/api/v2/' }),
     };
     out.models = parseModelList({ data: [{ id: 'b-model' }, { id: 'a-model' }, { name: 'c-model' }] });
     out.modelsDeduped = parseModelList({ data: [{ id: 'dup' }, { id: 'dup' }, { id: 'uniq' }] });
+    // Other OpenAI-compatible shapes: Together/Fireworks bare array, llama.cpp
+    // {models:[{name, model}]}, Cloudflare {result:[…]}.
+    out.modelsArray = parseModelList([{ id: 'z-model' }, { id: 'a-model' }]);
+    out.modelsLlamaCpp = parseModelList({ models: [{ name: 'Llama 3.2', model: 'llama-3.2-3b' }] });
+    out.modelsResult = parseModelList({ result: [{ name: '@cf/meta/llama-3.1-8b' }] });
     out.geminiModels = parseModelList({
       models: [
         { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] },
@@ -1612,9 +1718,21 @@ export function aiSelfTest() {
       endpointChat: out.endpoints.chat === 'https://api.openai.com/v1/chat/completions',
       endpointModels: out.endpoints.models === 'https://api.openai.com/v1/models',
       endpointModelsGemini: out.endpoints.geminiModels === 'https://generativelanguage.googleapis.com/v1beta/models',
+      endpointBareHost: out.endpoints.bareHostModels === 'https://api.openai.com/v1/models',
+      endpointPastedChat: out.endpoints.pastedChatModels === 'https://api.openai.com/v1/models',
+      endpointPastedModels: out.endpoints.pastedModelsModels === 'https://api.openai.com/v1/models',
+      endpointPartialGroq: out.endpoints.partialGroqModels === 'https://api.groq.com/openai/v1/models',
+      endpointBareOpenRouter: out.endpoints.bareOpenRouterModels === 'https://openrouter.ai/api/v1/models',
+      endpointLocalBare: out.endpoints.localBareModels === 'http://localhost:11434/v1/models',
+      endpointGeminiOpenaiCompat: out.endpoints.geminiOpenaiCompatModels === 'https://generativelanguage.googleapis.com/v1beta/openai/models',
+      endpointCustomPath: out.endpoints.customPathModels === 'https://my.gateway.example/api/v2/models',
       modelsParsedSorted: JSON.stringify(out.models) === JSON.stringify(['a-model', 'b-model', 'c-model']),
       modelsDeduped: JSON.stringify(out.modelsDeduped) === JSON.stringify(['dup', 'uniq']),
+      modelsArrayShape: JSON.stringify(out.modelsArray) === JSON.stringify(['a-model', 'z-model']),
+      modelsLlamaCppShape: JSON.stringify(out.modelsLlamaCpp) === JSON.stringify(['llama-3.2-3b']),
+      modelsResultShape: JSON.stringify(out.modelsResult) === JSON.stringify(['@cf/meta/llama-3.1-8b']),
       geminiModelsFiltered: JSON.stringify(out.geminiModels) === JSON.stringify(['gemini-2.5-flash']),
+      geminiOpenaiCompatIsNotNative: !isGemini({ provider: 'custom', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai' }),
       geminiBaseStripsModels: out.gemini.base === 'https://generativelanguage.googleapis.com/v1beta',
       geminiEndpointBuilt: out.gemini.endpoint === 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
       geminiSystemExtracted: out.gemini.contents.systemText === 'SYS',

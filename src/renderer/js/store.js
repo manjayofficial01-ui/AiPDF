@@ -146,6 +146,8 @@ export const DEFAULT_SETTINGS = {
   // button in the panel header shows them again, and the choice is
   // remembered across restarts.
   aiAssistantSuggestions: false,
+  aiPanelWidth: 0,             // px; 0 = default design-token width
+  aiPanelFontSize: 100,        // % text scale for the AI panel (80–160)
   recents: [],
 };
 

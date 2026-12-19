@@ -7,7 +7,7 @@
      and pdf.js compile WASM ('wasm-unsafe-eval'); OCR language packs and AI
      endpoints the user configures come over https: (chat/TTS run through the
      main-process proxy, not from here). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https: data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:* data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'" />
 <title>AiPDF Editor</title>
 <link rel="stylesheet" href="/css/app.css" />
 <!-- Precision Slate design system: the single source of truth for every design

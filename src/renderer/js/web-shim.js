@@ -827,7 +827,7 @@
         // OpenAI-compatible gateways may use `after`/`has_more`.
         const base = new URL(String(opts.url || ''));
         if (!/^https?:$/.test(base.protocol)) return { ok: false, error: 'The models endpoint must be an http(s) URL.' };
-        const gemini = /generativelanguage\.googleapis\.com|\/v1beta(\/|$)/i.test(String(opts.url));
+        const gemini = /\/v1beta(\/|$)/i.test(base.pathname) && !/\/openai\/?$/i.test(base.pathname);
         const collected = [];
         let pageToken = '', after = '';
         for (let page = 0; page < 50; page++) {
@@ -840,18 +840,29 @@
           }
           const res = await providerFetch({ url: u.toString(), method: 'GET', headers: opts.headers || {} });
           if (!res.ok) return { ok: false, status: res.status, error: (await res.text().catch(() => '')).slice(0, 400) };
+          const rawText = (await cappedText(res)).replace(/^\uFEFF/, '');
+          if (/^\s*</.test(rawText)) return { ok: false, status: res.status, error: 'The endpoint returned an HTML page instead of a model list — the Base URL should be the API root (for example https://api.openai.com/v1).' };
           let json;
-          try { json = JSON.parse(await cappedText(res)); } catch { return { ok: false, status: res.status, error: 'Invalid JSON from the models endpoint.' }; }
-          const raw = Array.isArray(json.data) ? json.data : Array.isArray(json.models) ? json.models : [];
+          try { json = JSON.parse(rawText); } catch { return { ok: false, status: res.status, error: 'Invalid JSON from the models endpoint.' }; }
+          const raw = Array.isArray(json) ? json
+            : Array.isArray(json.data) ? json.data
+            : Array.isArray(json.models) ? json.models
+            : Array.isArray(json.result) ? json.result
+            : [];
+          const before = collected.length;
           for (const m of raw) {
-            if (typeof m === 'string') { collected.push(m); continue; }
-            if (m && Array.isArray(m.supportedGenerationMethods) && !m.supportedGenerationMethods.includes('generateContent')) continue;
-            const id = String((m && (m.id || m.name)) || '').replace(/^models\//, '');
+            if (typeof m === 'string') { collected.push(m.replace(/^models\//, '').trim()); continue; }
+            if (!m || typeof m !== 'object') continue;
+            if (Array.isArray(m.supportedGenerationMethods) && !m.supportedGenerationMethods.includes('generateContent')) continue;
+            const id = String(m.id || m.model || m.slug || m.name || '').replace(/^models\//, '').trim();
             if (id) collected.push(id);
           }
           const next = json.nextPageToken || json.next_page_token || '';
           if (next && next !== pageToken) { pageToken = next; continue; }
-          if (json.has_more === true && json.last_id && json.last_id !== after) { after = json.last_id; continue; }
+          if (json.has_more === true && json.last_id && json.last_id !== after) {
+            if (collected.length === before) break; // provider repeated the same page
+            after = json.last_id; continue;
+          }
           break;
         }
         return { ok: true, models: [...new Set(collected)].sort((a, b) => a.localeCompare(b)) };

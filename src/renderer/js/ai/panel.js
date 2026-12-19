@@ -55,6 +55,9 @@ const dom = {
   suggestToggle: null,
   quick: null,
   resize: null,
+  fsDown: null,
+  fsUp: null,
+  fsVal: null,
 };
 
 /** The provider-layer dependencies supplied by ai.js. */
@@ -98,6 +101,7 @@ export function renderAssistantPanel(host, d = {}) {
   renderMessages();
   updatePanelStatus();
   applyPanelWidth();
+  applyPanelFontSize();
   setTimeout(() => { if (dom.composer) dom.composer.focus(); }, 30);
 }
 
@@ -111,6 +115,28 @@ function buildHeader() {
     el('span', { class: 'aip-title-mark', html: svgIcon('sparkle', 15), 'aria-hidden': 'true' }),
     el('span', { text: 'AI Assistant' }),
   ]);
+
+  // Text-size controls sit in the title row, which owns its own line and has
+  // spare width — the action row below is already full at narrow widths.
+  const fsDown = el('button', {
+    class: 'aip-fs-btn', type: 'button', text: 'A−',
+    title: 'Decrease text size', 'aria-label': 'Decrease text size',
+  });
+  const fsVal = el('button', {
+    class: 'aip-fs-val', type: 'button', text: panelFontPct() + '%',
+    title: 'Reset text size to 100%', 'aria-label': 'Reset text size to 100%',
+  });
+  const fsUp = el('button', {
+    class: 'aip-fs-btn', type: 'button', text: 'A+',
+    title: 'Increase text size', 'aria-label': 'Increase text size',
+  });
+  dom.fsDown = fsDown;
+  dom.fsUp = fsUp;
+  dom.fsVal = fsVal;
+  fsDown.onclick = () => stepPanelFont(-1);
+  fsUp.onclick = () => stepPanelFont(1);
+  fsVal.onclick = () => resetPanelFont();
+  title.appendChild(el('div', { class: 'aip-fs', role: 'group', 'aria-label': 'Text size' }, [fsDown, fsVal, fsUp]));
 
   const actions = el('div', { class: 'aip-head-actions' });
 
@@ -1175,50 +1201,132 @@ export function renderThinking(node, on) {
 
 /* ── Panel width ─────────────────────────────────────────────────────────── */
 
+const PANEL_MIN_W = 240;
+const PANEL_MAX_W = 900;
+/** Keep at least this much width for the document beside the panel. */
+const PANEL_DOC_RESERVE = 360;
+let panelResizeBound = false;
+
+/** The context panel element — the AI assistant and the Properties panel share it. */
+function contextPanelEl() {
+  return document.getElementById('context') || document.querySelector('.context');
+}
+
+/** Allowed width range for the current window size. */
+export function panelWidthBounds() {
+  const winW = Number(window.innerWidth) || 1280;
+  return { min: PANEL_MIN_W, max: Math.max(PANEL_MIN_W + 80, Math.min(PANEL_MAX_W, winW - PANEL_DOC_RESERVE)) };
+}
+
 /**
- * Apply the saved panel width and wire the resize handle.
- * The context panel's width is a design token (`--w-ctx`), so the assistant
- * can widen it without touching the layout code.
+ * Apply the saved panel width.
+ *
+ * The width is written to the panel element itself (inline `--w-ctx`), NOT to
+ * `:root`: `body.density-compact` and the ≤1000px media query redeclare
+ * `--w-ctx` on `<body>`, and that declaration shadowed the root value — so the
+ * panel width was frozen whenever compact density was on or the window was
+ * 1000px or narrower. An inline value on the panel wins over both.
  */
 export function applyPanelWidth() {
-  const w = Number(settings.aiPanelWidth) || 0;
-  if (w >= 260 && w <= 720) document.documentElement.style.setProperty('--w-ctx', w + 'px');
+  const panelEl = contextPanelEl();
+  if (!panelEl) return;
+  const { min, max } = panelWidthBounds();
+  const saved = Number(settings.aiPanelWidth) || 0;
+  if (saved >= PANEL_MIN_W) panelEl.style.setProperty('--w-ctx', Math.round(clamp(saved, min, max)) + 'px');
+  else panelEl.style.removeProperty('--w-ctx');
 }
 
 /** Install the drag-to-resize handle for the assistant panel. */
 export function installResizeHandle(panelEl) {
   if (!panelEl || panelEl.querySelector('.aip-resize')) return;
+  if (!panelResizeBound) {
+    panelResizeBound = true;
+    // Re-clamp the saved width when the window shrinks so the document never
+    // gets squeezed to nothing.
+    window.addEventListener('resize', () => applyPanelWidth());
+  }
   const handle = el('div', {
     class: 'aip-resize', role: 'separator', 'aria-orientation': 'vertical',
     'aria-label': 'Resize the AI Assistant panel', tabindex: '0',
+    title: 'Drag to resize · double-click to reset',
   });
+  const setWidth = (w) => {
+    const { min, max } = panelWidthBounds();
+    const next = Math.round(clamp(w, min, max));
+    panelEl.style.setProperty('--w-ctx', next + 'px');
+    return next;
+  };
+  const commit = () => {
+    settings.aiPanelWidth = Math.round(panelEl.getBoundingClientRect().width);
+    saveSettings();
+  };
   handle.addEventListener('pointerdown', (e) => {
+    if (e.button != null && e.button !== 0) return;
     e.preventDefault();
     const startX = e.clientX;
     const startW = panelEl.getBoundingClientRect().width;
-    const move = (ev) => {
-      const w = clamp(startW - (ev.clientX - startX), 260, 720);
-      document.documentElement.style.setProperty('--w-ctx', w + 'px');
-    };
+    document.body.classList.add('aip-resizing');
+    const move = (ev) => { setWidth(startW - (ev.clientX - startX)); };
     const up = () => {
       document.removeEventListener('pointermove', move);
       document.removeEventListener('pointerup', up);
-      const w = Math.round(panelEl.getBoundingClientRect().width);
-      settings.aiPanelWidth = w;
-      saveSettings();
+      document.removeEventListener('pointercancel', up);
+      document.body.classList.remove('aip-resizing');
+      commit();
     };
     document.addEventListener('pointermove', move);
     document.addEventListener('pointerup', up);
+    document.addEventListener('pointercancel', up);
+  });
+  handle.addEventListener('dblclick', () => {
+    panelEl.style.removeProperty('--w-ctx');
+    settings.aiPanelWidth = 0;
+    saveSettings();
   });
   handle.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
-    const w = clamp(panelEl.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? 24 : -24), 260, 720);
-    document.documentElement.style.setProperty('--w-ctx', w + 'px');
-    settings.aiPanelWidth = w;
-    saveSettings();
+    setWidth(panelEl.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? 24 : -24));
+    commit();
   });
   panelEl.insertBefore(handle, panelEl.firstChild);
+}
+
+/* ── Text size ───────────────────────────────────────────────────────────── */
+
+const FONT_MIN = 80;
+const FONT_MAX = 160;
+const FONT_STEP = 10;
+const FONT_DEFAULT = 100;
+
+/** Current panel text scale as a percentage (80–160). */
+export function panelFontPct() {
+  const n = Number(settings.aiPanelFontSize);
+  return Number.isFinite(n) && n >= FONT_MIN && n <= FONT_MAX ? Math.round(n) : FONT_DEFAULT;
+}
+
+/** Apply the saved text scale — CSS multiplies every --text-* token inside the panel. */
+export function applyPanelFontSize() {
+  const pct = panelFontPct();
+  if (dom.root) dom.root.style.setProperty('--aip-fs', String(pct / 100));
+  if (dom.fsVal) dom.fsVal.textContent = pct + '%';
+  if (dom.fsDown) dom.fsDown.disabled = pct <= FONT_MIN;
+  if (dom.fsUp) dom.fsUp.disabled = pct >= FONT_MAX;
+}
+
+/** Grow or shrink the panel text by one step. */
+export function stepPanelFont(dir) {
+  const pct = clamp(panelFontPct() + dir * FONT_STEP, FONT_MIN, FONT_MAX);
+  settings.aiPanelFontSize = pct;
+  saveSettings();
+  applyPanelFontSize();
+}
+
+/** Reset the panel text to 100%. */
+export function resetPanelFont() {
+  settings.aiPanelFontSize = FONT_DEFAULT;
+  saveSettings();
+  applyPanelFontSize();
 }
 
 /* ── Helpers ─────────────────────────────────────────────────────────────── */

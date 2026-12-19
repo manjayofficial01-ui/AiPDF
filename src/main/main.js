@@ -943,9 +943,34 @@ ipcMain.handle('hotfolder:list', () => Array.from(hotWatchers.keys()));
    main process. */
 
 const MODEL_LIST_CAP = 5 * 1024 * 1024;   // /models JSON
+const MODEL_LIST_TIMEOUT = 20000;         // ms per /models request
 const CHAT_JSON_CAP = 32 * 1024 * 1024;   // non-stream chat JSON (may embed images)
 const CHAT_STREAM_CAP = 8 * 1024 * 1024;  // accumulated stream text
 const TTS_AUDIO_CAP = 32 * 1024 * 1024;   // audio bytes
+
+/** Extract the raw model entries from any /models response shape seen in the
+ *  wild: OpenAI `{data:[…]}`, Together/Fireworks bare arrays, llama.cpp
+ *  `{models:[{name, model}]}`, Ollama `/api/tags`, Cloudflare `{result:[…]}`. */
+function modelEntries(json) {
+  if (Array.isArray(json)) return json;
+  if (!json || typeof json !== 'object') return [];
+  if (Array.isArray(json.data)) return json.data;
+  if (Array.isArray(json.models)) return json.models;
+  if (Array.isArray(json.result)) return json.result;
+  return [];
+}
+
+/** One model entry → its API id ('' when it is not a chat-capable model). */
+function modelEntryId(m) {
+  if (typeof m === 'string') return m.replace(/^models\//, '').trim();
+  if (!m || typeof m !== 'object') return '';
+  // Google lists embedding/tts models here too — only keep the ones that can
+  // actually answer a generateContent call.
+  if (Array.isArray(m.supportedGenerationMethods) && !m.supportedGenerationMethods.includes('generateContent')) return '';
+  // `id` is the API identifier; `model`/`slug` beat `name` because some servers
+  // use `name` as a human display label.
+  return String(m.id || m.model || m.slug || m.name || '').replace(/^models\//, '').trim();
+}
 
 /** Accept only http(s) URLs — the renderer has no business asking the main
  *  process to fetch file:, data:, ftp: or custom-scheme targets. */
@@ -982,7 +1007,7 @@ ipcMain.handle('ai:models', async (_e, opts = {}) => {
   try {
     const base = proxyTarget(opts.url);
     if (!base) return { ok: false, error: 'The models endpoint must be an http(s) URL.' };
-    const gemini = /generativelanguage\.googleapis\.com|\/v1beta(\/|$)/i.test(base);
+    const gemini = /\/v1beta(\/|$)/i.test(base.pathname) && !/\/openai\/?$/i.test(base.pathname);
     const collected = [];
     let pageToken = '';
     let after = '';
@@ -997,26 +1022,36 @@ ipcMain.handle('ai:models', async (_e, opts = {}) => {
       } else if (after) {
         u.searchParams.set('after', after);
       }
-      const res = await fetch(u.toString(), { method: 'GET', headers: opts.headers || {} });
+      let res;
+      try {
+        res = await fetch(u.toString(), { method: 'GET', headers: opts.headers || {}, redirect: 'follow', signal: AbortSignal.timeout(MODEL_LIST_TIMEOUT) });
+      } catch (e) {
+        const timedOut = e && (e.name === 'TimeoutError' || e.name === 'AbortError');
+        return { ok: false, error: timedOut
+          ? `The provider did not answer within ${MODEL_LIST_TIMEOUT / 1000}s.`
+          : `Could not reach the provider: ${String(e && e.message ? e.message : e)}` };
+      }
       if (!res.ok) {
         const text = (await res.text().catch(() => '')).slice(0, 400);
         return { ok: false, status: res.status, error: text };
       }
-      const text = (await cappedBody(res, MODEL_LIST_CAP)).toString('utf8');
+      const text = (await cappedBody(res, MODEL_LIST_CAP)).toString('utf8').replace(/^\uFEFF/, '');
+      if (/^\s*</.test(text)) {
+        return { ok: false, status: res.status, error: 'The endpoint returned an HTML page instead of a model list — the Base URL should be the API root (for example https://api.openai.com/v1).' };
+      }
       let json;
       try { json = JSON.parse(text); } catch { return { ok: false, status: res.status, error: 'Invalid JSON from the models endpoint.' }; }
-      const raw = Array.isArray(json.data) ? json.data : Array.isArray(json.models) ? json.models : [];
-      for (const m of raw) {
-        if (typeof m === 'string') { collected.push(m); continue; }
-        // Google lists embedding/tts models here too — only keep the ones that
-        // can actually answer a generateContent call.
-        if (m && Array.isArray(m.supportedGenerationMethods) && !m.supportedGenerationMethods.includes('generateContent')) continue;
-        const id = String((m && (m.id || m.name)) || '').replace(/^models\//, '');
+      const before = collected.length;
+      for (const m of modelEntries(json)) {
+        const id = modelEntryId(m);
         if (id) collected.push(id);
       }
       const next = json.nextPageToken || json.next_page_token || '';
       if (next && next !== pageToken) { pageToken = next; continue; }
-      if (json.has_more === true && json.last_id && json.last_id !== after) { after = json.last_id; continue; }
+      if (json.has_more === true && json.last_id && json.last_id !== after) {
+        if (collected.length === before) break; // provider repeated the same page
+        after = json.last_id; continue;
+      }
       break;
     }
     const models = [...new Set(collected)].sort((a, b) => a.localeCompare(b));

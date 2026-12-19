@@ -3208,6 +3208,17 @@ body.density-compact .rbtn.large .rlabel { font-size: var(--text-2xs); max-width
   height: 100%;
   min-height: 0;
   color: var(--text-1);
+  /* Text size — --aip-fs is set by the A−/A+ controls in the header; every
+     --text-* token used inside the panel is multiplied by it so the whole
+     panel (title, document bar, messages, chips, composer) scales together. */
+  --aip-fs: 1;
+  --text-2xs: calc(10px * var(--aip-fs));
+  --text-xs: calc(11px * var(--aip-fs));
+  --text-sm: calc(12px * var(--aip-fs));
+  --text-base: calc(13px * var(--aip-fs));
+  --text-md: calc(14px * var(--aip-fs));
+  --text-lg: calc(17px * var(--aip-fs));
+  --text-xl: calc(21px * var(--aip-fs));
 }
 
 /* ── Header ─────────────────────────────────────────────────────────────── */
@@ -3246,6 +3257,26 @@ body.density-compact .rbtn.large .rlabel { font-size: var(--text-2xs); max-width
 }
 .aip-title-mark svg { width: var(--icon-sm); height: var(--icon-sm); }
 .aip-head-actions { display: flex; align-items: center; gap: 2px; flex: none; margin-left: auto; }
+
+/* ── Text size controls ─────────────────────────────────────────────────── */
+.aip-fs { display: inline-flex; align-items: center; gap: 1px; margin-left: auto; flex: none; }
+.aip-fs-btn, .aip-fs-val {
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+.aip-fs-btn { letter-spacing: -.2px; }
+.aip-fs-val { min-width: 34px; color: var(--text-4); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+.aip-fs-btn:not(:disabled):hover, .aip-fs-val:not(:disabled):hover { background: var(--tool-hover); border-color: var(--border-strong); color: var(--text-1); }
+.aip-fs-btn:disabled { opacity: .38; cursor: not-allowed; }
 
 .aip-mode {
   display: inline-flex;
@@ -3359,7 +3390,8 @@ body.density-compact .rbtn.large .rlabel { font-size: var(--text-2xs); max-width
 .aip-msgs {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden; /* a long unbreakable chip must scroll the panel, not the messages */
   padding: var(--space-2);
   display: flex;
   flex-direction: column;
@@ -3390,6 +3422,20 @@ body.density-compact .rbtn.large .rlabel { font-size: var(--text-2xs); max-width
 }
 .aip-msg.ai p { margin: 0 0 var(--space-15); }
 .aip-msg.ai p:last-child { margin-bottom: 0; }
+/* Follow-up chips come from the legacy .ai-chip family, which is single-line
+   (white-space: nowrap) — a long follow-up question grew wider than the panel
+   and gave the conversation a horizontal scrollbar. Inside the panel they wrap
+   and stay within the panel width. */
+.aip-panel .ai-followups { min-width: 0; }
+.aip-panel .ai-followups .ai-chip {
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+  line-height: var(--leading-snug);
+  padding: var(--space-1) var(--space-2);
+}
 .aip-msg.ai ul, .aip-msg.ai ol { margin: 0 0 var(--space-15); padding-left: var(--space-4); }
 .aip-msg.ai code {
   font-family: var(--font-mono);
@@ -3712,15 +3758,29 @@ body.density-compact .rbtn.large .rlabel { font-size: var(--text-2xs); max-width
 /* ── Resize handle ──────────────────────────────────────────────────────── */
 .aip-resize {
   position: absolute;
-  left: -3px;
+  left: -4px;
   top: 0;
   bottom: 0;
-  width: 7px;
+  width: 9px;
   cursor: col-resize;
   z-index: 5;
   background: transparent;
+  touch-action: none;
 }
+.aip-resize::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: transparent;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.aip-resize:hover::before, .aip-resize:focus-visible::before,
+body.aip-resizing .aip-resize::before { background: var(--accent); }
 .aip-resize:hover, .aip-resize:focus-visible { background: var(--accent-line); }
+body.aip-resizing, body.aip-resizing * { cursor: col-resize !important; user-select: none !important; }
 .context { position: relative; }
 
 /* ── Reduced motion ─────────────────────────────────────────────────────── */

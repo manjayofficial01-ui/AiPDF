@@ -2,7 +2,7 @@
 
 [![Use AiPDF Editor online — no install needed](https://img.shields.io/badge/Use_it_online-no_install_needed-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](https://aipdf-editor-swart.vercel.app)
 [![Version](https://img.shields.io/badge/version-2.32.0-3358d4?style=flat-square)](https://github.com/manjayofficial01-ui/AiPDF/releases/tag/v2.32.0)
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-16a34a?style=flat-square)](LICENSE)
+[![Licence: MITNC-1.0](https://img.shields.io/badge/licence-MITNC--1.0-16a34a?style=flat-square)](LICENSE)
 [![Author / VibeCoder](https://img.shields.io/badge/author%20%2F%20vibecoder-Manjay%20Dongol-0f172a?style=flat-square)](https://github.com/manjayofficial01-ui)
 [![Country: Nepal](https://img.shields.io/badge/country-Nepal%20%F0%9F%87%B3%F0%9F%87%B5-dc143c?style=flat-square)](#author-website--licence)
 
@@ -11,7 +11,7 @@
 **Author / VibeCoder:** [Manjay Dongol](https://github.com/manjayofficial01-ui) &nbsp;·&nbsp; 
 **Country:** <img src="https://flagcdn.com/w40/np.png" width="22" height="26" alt="Flag of Nepal"> 🇳🇵 Nepal &nbsp;·&nbsp; 
 **Source:** [github.com/manjayofficial01-ui/AiPDF](https://github.com/manjayofficial01-ui/AiPDF) &nbsp;·&nbsp; 
-**Licence:** [MIT License](LICENSE)
+**Licence:** [MITNC-1.0 Licence](LICENSE)
 
 A modern, Electron‑based PDF **viewer and editor** for Windows — one fast,
 local‑first desktop app that studies the category leaders (Adobe Acrobat,
@@ -114,7 +114,7 @@ vercel deploy --prod     # deploy (project config is in vercel.json)
 | **Publisher** | Manjay Dongol |
 | **GitHub / source** | <https://github.com/manjayofficial01-ui/AiPDF> |
 | **Web app** | <https://aipdf-editor-swart.vercel.app> |
-| **Licence** | **MIT License** — see [LICENSE](LICENSE) (also `resources/LICENSE.txt` in the installed app) |
+| **Licence** | **MITNC-1.0 Licence** — see [LICENSE](LICENSE) (also `resources/LICENSE.txt` in the installed app) |
 | **Copyright** | Copyright (c) 2026 Manjay Dongol |
 
 These details are written into the Windows executable's version resource
